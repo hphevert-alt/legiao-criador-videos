@@ -17,6 +17,7 @@ const STORAGE_KEY = 'legiao_criador_videos_v1';
 function normalizeTool(value: unknown): QueueTool {
   if (value === 'Google Flow') return 'Google Flow';
   if (value === 'Adobe Firefly') return 'Adobe Firefly';
+  if (value === 'LoreMotion') return 'LoreMotion';
   if (value === 'WanGP no Google Colab' || value === 'WanGP Colab') return 'WanGP no Google Colab';
   return 'Google Flow';
 }

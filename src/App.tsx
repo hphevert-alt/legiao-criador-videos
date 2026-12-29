@@ -442,7 +442,7 @@ export default function App() {
       <footer className="hidden md:block border-t border-white/[0.06] py-6">
         <div className="max-w-6xl mx-auto px-8 flex items-center justify-between gap-4 text-xs text-[#8D95A5]">
           <p>Legião Criador de Vídeos · Dados salvos localmente neste navegador</p>
-          <p>Geração externa (Flow / WanGP Colab / Firefly) · Montagem local gratuita e sem API key</p>
+          <p>Geração externa (Flow / LoreMotion / Firefly / WanGP Colab) · Montagem local gratuita e sem API key</p>
         </div>
       </footer>
 

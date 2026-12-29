@@ -13,6 +13,7 @@ import {
 import { PromptLanguage, VideoProject, VideoShot } from '../types/project';
 import {
   buildFlowPrompt,
+  buildLoreMotionPrompt,
   buildWanGPPrompt,
   isValidDuration,
 } from '../utils/promptGenerator';
@@ -161,7 +162,7 @@ export function ShotsView({
             {invalidCount === 1
               ? 'Há 1 plano com duração fora da faixa de 5 a 8 segundos.'
               : `Há ${invalidCount} planos com duração fora da faixa de 5 a 8 segundos.`}{' '}
-            Ajuste para garantir geração estável no Google Flow e no WanGP.
+            Ajuste para garantir geração estável no Google Flow, no WanGP e no LoreMotion (5s).
           </p>
         </div>
       )}
@@ -188,6 +189,7 @@ export function ShotsView({
             const valid = isValidDuration(shot.durationSec);
             const flowPrompt = buildFlowPrompt(project, shot, index, project.promptLanguage);
             const wangpPrompt = buildWanGPPrompt(project, shot, index, project.promptLanguage);
+            const lorePrompt = buildLoreMotionPrompt(project, shot, index, project.promptLanguage);
             const showPrompts = viewMode === 'prompts' || (expandedPrompts[shot.id] ?? true);
 
             return (
@@ -408,7 +410,7 @@ export function ShotsView({
                     onClick={() => togglePromptPanel(shot.id)}
                     className="w-full min-h-[44px] px-4 rounded-xl bg-[#1A1D23] border border-white/[0.06] text-sm font-medium text-[#D8DCE3] hover:bg-[#232730] flex items-center justify-between transition-colors cursor-pointer"
                   >
-                    <span>Prompts prontos (Google Flow e WanGP Colab)</span>
+                    <span>Prompts prontos (Google Flow, WanGP Colab e LoreMotion)</span>
                     {showPrompts ? (
                       <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
                     ) : (
@@ -417,9 +419,9 @@ export function ShotsView({
                   </button>
                 )}
 
-                {/* Dois prompts gerados automaticamente */}
+                {/* Três prompts gerados automaticamente */}
                 {showPrompts && (
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                     <div className="bg-[#0F1115] border border-white/[0.07] rounded-xl p-4 flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-2">
                         <div>
@@ -443,6 +445,23 @@ export function ShotsView({
                       </div>
                       <pre className="text-[13px] leading-relaxed text-[#D8DCE3] font-mono whitespace-pre-wrap break-words max-h-[260px] overflow-y-auto pr-1">
                         {wangpPrompt}
+                      </pre>
+                    </div>
+
+                    <div className="bg-[#0F1115] border border-amber-500/30 rounded-xl p-4 flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h3 className="text-sm font-semibold text-[#F4F4F6]">LoreMotion (5s · grátis)</h3>
+                          <p className="text-xs text-[#A8AEB8]">
+                            {shot.durationSec > 5
+                              ? `Adaptado de ${shot.durationSec}s → 5s · 9:16 720p sem marca`
+                              : '5s dinâmico · 9:16 720p sem marca'}
+                          </p>
+                        </div>
+                        <CopyButton text={lorePrompt} label="Copiar" variant="secondary" />
+                      </div>
+                      <pre className="text-[13px] leading-relaxed text-[#D8DCE3] font-mono whitespace-pre-wrap break-words max-h-[260px] overflow-y-auto pr-1">
+                        {lorePrompt}
                       </pre>
                     </div>
                   </div>

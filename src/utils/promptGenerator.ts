@@ -162,6 +162,76 @@ export function buildWanGPPrompt(
   ].join('\n');
 }
 
+export function buildLoreMotionPrompt(
+  project: VideoProject,
+  shot: VideoShot,
+  index: number,
+  lang: PromptLanguage = project.promptLanguage
+): string {
+  const originalDuration = clampShotDuration(shot.durationSec);
+  const adapted = originalDuration > 5;
+  const previousShot = index > 0 ? project.shots[index - 1] : undefined;
+  const { character, scenario } = project;
+  const charName = clean(character.name, lang === 'pt' ? 'Personagem principal' : 'Main character');
+  const charLook = clean(character.appearanceAndOutfit, lang === 'pt' ? '[definir aparência e roupa]' : '[define appearance and outfit]');
+  const charTraits = clean(character.fixedTraits, lang === 'pt' ? '[definir traços fixos]' : '[define fixed traits]');
+  const charVoice = clean(character.voice, lang === 'pt' ? 'voz natural em português brasileiro' : 'natural Brazilian Portuguese voice');
+  const location = clean(scenario.location, lang === 'pt' ? '[definir local]' : '[define location]');
+  const lighting = clean(scenario.lighting, lang === 'pt' ? '[definir luz]' : '[define lighting]');
+  const objects = clean(scenario.objects, lang === 'pt' ? '[definir objetos]' : '[define props]');
+  const palette = clean(scenario.palette, lang === 'pt' ? '[definir paleta]' : '[define palette]');
+  const atmosphere = clean(scenario.atmosphere, '');
+  const style = clean(project.visualStyle, lang === 'pt' ? 'Cinema realista 35mm' : 'Realistic 35mm cinema');
+  const action = clean(shot.action, lang === 'pt' ? '[ação principal]' : '[main action]');
+  const camera = clean(shot.camera, lang === 'pt' ? 'plano médio dinâmico com movimento contínuo' : 'dynamic medium shot with continuous motion');
+  const dialogue = clean(shot.dialogueAudio, '');
+  const hasDialogue = dialogue.length > 0 && !/sem fala|no dialogue/i.test(dialogue);
+
+  const lensText = /close|detalhe|mão|macro/i.test(`${camera} ${action}`)
+    ? '85mm'
+    : /geral|amplo|vitrine/i.test(`${camera} ${action}`)
+    ? '28mm'
+    : '50mm';
+
+  if (lang === 'en') {
+    return [
+      `[LoreMotion | Shot ${index + 1} · ${shot.title || 'Untitled'} · 5s (720p) · 9:16 vertical · No watermark]`,
+      adapted
+        ? `Pacing note: condensed from ${originalDuration}s into 5 punchy seconds without losing the opening hook.`
+        : `Pacing note: full 5s continuous dynamic action from frame 1 to the end (never static).`,
+      `Style & look: ${style}. Palette: ${palette}. Lighting: ${lighting}.${atmosphere ? ` Atmosphere: ${atmosphere}` : ''}`,
+      `Character (${charName}): ${charLook} Fixed traits: ${charTraits}.`,
+      `Setting & props: ${location} Key props: ${objects}.`,
+      `Fast continuous action (0–5s): Start immediately in motion — ${action}`,
+      `Camera & lens: ${camera}. Lens ${lensText}, steady dynamic framing in vertical 9:16.`,
+      `Audio: Natural ambient sound${atmosphere ? ` (${atmosphere})` : ''}.${hasDialogue ? ` Character speaks directly on beat with matching lip sync (${charVoice}): ${dialogue}` : dialogue ? ` Sound cue: ${dialogue}` : ''}`,
+      previousShot
+        ? `Continuity with Shot ${index} ("${previousShot.title || 'Previous'}"): exact same face, outfit, lighting direction, props and palette.`
+        : `Opening shot: establish face, outfit, lighting and key props clearly for continuity.`,
+      `Realism & physics QC: natural hand/finger anatomy, consistent face, accurate object contact and weight, smooth fluid motion throughout all 5 seconds.`,
+      `Strictly avoid: any text, captions, subtitles, logos, watermarks, static freeze frames, distorted hands or face morphing.`,
+    ].join('\n');
+  }
+
+  return [
+    `[LoreMotion | Plano ${index + 1} · ${shot.title || 'Sem título'} · 5s (720p) · 9:16 vertical · Sem marca d'água]`,
+    adapted
+      ? `Ritmo: cena original de ${originalDuration}s condensada em 5s ágeis, preservando o gancho inicial e o ápice da ação.`
+      : `Ritmo: ação contínua e rápida do primeiro ao último segundo (0–5s, nunca parado).`,
+    `Estilo visual: ${style}. Paleta: ${palette}. Iluminação: ${lighting}.${atmosphere ? ` Atmosfera: ${atmosphere}` : ''}`,
+    `Personagem (${charName}): ${charLook} Traços fixos: ${charTraits}.`,
+    `Cenário e objetos: ${location} Objetos fixos: ${objects}.`,
+    `Ação dinâmica em 5s: comece já em movimento — ${action}`,
+    `Câmera e lente: ${camera}. Lente ${lensText}, enquadramento vertical 9:16 com movimento fluido.`,
+    `Áudio e som ambiente: sons ambientes realistas${atmosphere ? ` (${atmosphere})` : ''}.${hasDialogue ? ` O personagem fala na cena com sincronia labial (${charVoice}): ${dialogue}` : dialogue ? ` Áudio de referência: ${dialogue}` : ''}`,
+    previousShot
+      ? `Continuidade com o Plano ${index} ("${previousShot.title || 'Anterior'}"): manter exatamente o mesmo rosto, roupa, luz, objetos e paleta.`
+      : `Plano de abertura: estabelecer rosto, roupa, iluminação e objetos para continuidade.`,
+    `QC de física e realismo: mãos e dedos anatômicos, rosto estável sem deformar, objetos com peso e contato realistas, movimento natural nos 5s inteiros.`,
+    `Proibido na imagem: sem texto, sem legendas, sem logo, sem marca d'água, sem quadro parado, sem dedos extras ou troca de roupa.`,
+  ].join('\n');
+}
+
 export function formatFullExport(project: VideoProject, format: 'txt' | 'md'): string {
   const isMd = format === 'md';
   const totalSeconds = project.shots.reduce((sum, s) => sum + clampShotDuration(s.durationSec), 0);
@@ -180,7 +250,7 @@ export function formatFullExport(project: VideoProject, format: 'txt' | 'md'): s
     bullet('Estilo visual', project.visualStyle),
     bullet('Idioma dos prompts', project.promptLanguage === 'pt' ? 'Português (BR)' : 'Inglês (EN)'),
     bullet('Total de planos', `${project.shots.length} (${totalSeconds}s no total)`),
-    bullet('Aviso', 'Geração pesada feita em ferramentas externas (Google Flow / WanGP no Google Colab). Este arquivo é um plano de produção.'),
+    bullet('Aviso', 'Geração pesada feita em ferramentas externas (Google Flow / Adobe Firefly / LoreMotion / WanGP no Google Colab). Este arquivo é um plano de produção.'),
     h2('Ficha de Personagem'),
     bullet('Nome', project.character.name),
     bullet('Aparência e roupa', project.character.appearanceAndOutfit),
@@ -199,6 +269,7 @@ export function formatFullExport(project: VideoProject, format: 'txt' | 'md'): s
   project.shots.forEach((shot, i) => {
     const flowPrompt = buildFlowPrompt(project, shot, i, project.promptLanguage);
     const wangpPrompt = buildWanGPPrompt(project, shot, i, project.promptLanguage);
+    const lorePrompt = buildLoreMotionPrompt(project, shot, i, project.promptLanguage);
     lines.push(h3(`Plano ${i + 1}: ${shot.title || 'Sem título'} (${shot.durationSec}s)`));
     lines.push(bullet('Duração', `${shot.durationSec} segundos`));
     lines.push(bullet('Ação', shot.action));
@@ -207,6 +278,7 @@ export function formatFullExport(project: VideoProject, format: 'txt' | 'md'): s
     lines.push(bullet('Transição', shot.transition));
     lines.push(isMd ? '\n**Prompt Google Flow:**\n```text\n' + flowPrompt + '\n```' : `\nPrompt Google Flow:\n${flowPrompt}`);
     lines.push(isMd ? '\n**Prompt WanGP (Google Colab):**\n```text\n' + wangpPrompt + '\n```' : `\nPrompt WanGP (Google Colab):\n${wangpPrompt}`);
+    lines.push(isMd ? '\n**Prompt LoreMotion (5s · 9:16 · 720p grátis):**\n```text\n' + lorePrompt + '\n```' : `\nPrompt LoreMotion (5s · 9:16 · 720p grátis):\n${lorePrompt}`);
   });
 
   lines.push(h2(`Checklist de Continuidade (${completedChecks}/${project.checklist.length})`));

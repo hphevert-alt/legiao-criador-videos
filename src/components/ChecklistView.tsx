@@ -48,7 +48,7 @@ export function ChecklistView({
             Checklist de continuidade
           </h1>
           <p className="text-sm sm:text-[15px] text-[#A8AEB8] mt-1">
-            Revise os detalhes visuais e de áudio antes de enviar os prompts para o Flow ou Colab.
+            Revise os detalhes visuais e de áudio antes de enviar os prompts para Flow, LoreMotion, Firefly ou Colab.
           </p>
         </div>
 

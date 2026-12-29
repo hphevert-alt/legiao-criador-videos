@@ -2,7 +2,13 @@ export type AspectRatio = '9:16' | '16:9' | '1:1';
 
 export type PromptLanguage = 'pt' | 'en';
 
-export type QueueTool = 'Google Flow' | 'WanGP no Google Colab' | 'Adobe Firefly' | 'WanGP Colab' | 'Outra';
+export type QueueTool =
+  | 'Google Flow'
+  | 'WanGP no Google Colab'
+  | 'Adobe Firefly'
+  | 'LoreMotion'
+  | 'WanGP Colab'
+  | 'Outra';
 
 export type QueueStatus =
   | 'pendente'

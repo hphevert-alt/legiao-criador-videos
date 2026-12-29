@@ -25,27 +25,37 @@ interface QueueViewProps {
   onSendApprovedToEditor: (scenes: QueueItem[]) => void;
 }
 
-const TOOLS: QueueTool[] = ['Google Flow', 'WanGP no Google Colab', 'Adobe Firefly'];
+const TOOLS: QueueTool[] = ['Google Flow', 'LoreMotion', 'Adobe Firefly', 'WanGP no Google Colab'];
 
 const OFFICIAL_LINKS: Array<{
   label: string;
+  actionLabel: string;
   url: string;
   note: string;
 }> = [
   {
     label: 'Google Flow',
+    actionLabel: 'Abrir Flow',
     url: 'https://flow.google.com/',
-    note: 'Externo · usa créditos da sua conta Google',
+    note: 'Externo · 50 créd./dia (renova 00:35)',
   },
   {
-    label: 'WanGP (Colab/PC)',
-    url: 'https://github.com/deepbeepmeep/WanGP',
-    note: 'Externo · Python/CUDA (não roda no celular)',
+    label: 'LoreMotion',
+    actionLabel: 'Abrir LoreMotion',
+    url: 'https://loremotion.com/generate',
+    note: 'Grátis testado (29/12/2026) · 9:16 · 5s · 720p · sem marca · fila + anúncio',
   },
   {
     label: 'Adobe Firefly',
+    actionLabel: 'Abrir Firefly',
     url: 'https://firefly.adobe.com/',
-    note: 'Externo · usa créditos gratuitos/da conta Adobe',
+    note: 'Externo · usar somente no gratuito',
+  },
+  {
+    label: 'WanGP (Colab/PC)',
+    actionLabel: 'Abrir WanGP',
+    url: 'https://github.com/deepbeepmeep/WanGP',
+    note: 'Externo · plano B Python/CUDA',
   },
 ];
 
@@ -247,23 +257,30 @@ export function QueueView({
             Geração externa, sem pagamento no app e conforme créditos gratuitos de cada ferramenta.
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
           {OFFICIAL_LINKS.map((link) => (
             <a
               key={link.url}
               href={link.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1D23] border border-white/10 hover:border-amber-500/60 hover:bg-[#222630] transition-colors flex items-center justify-between gap-3"
+              className={`min-h-[54px] px-4 py-2.5 rounded-xl border transition-colors flex items-center justify-between gap-3 ${
+                link.label === 'LoreMotion'
+                  ? 'bg-amber-500/10 border-amber-500/40 hover:border-amber-400 hover:bg-amber-500/15'
+                  : 'bg-[#1A1D23] border-white/10 hover:border-amber-500/60 hover:bg-[#222630]'
+              }`}
             >
               <span className="min-w-0">
-                <span className="block text-sm font-semibold text-[#F4F4F6] truncate">{link.label}</span>
-                <span className="block text-[11px] text-[#A8AEB8] truncate">{link.note}</span>
+                <span className="block text-sm font-semibold text-[#F4F4F6] truncate">{link.actionLabel}</span>
+                <span className="block text-[11px] text-[#C7CCD6] leading-snug">{link.note}</span>
               </span>
               <ExternalLink className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
             </a>
           ))}
         </div>
+        <p className="text-xs leading-relaxed text-[#A8AEB8] bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3">
+          <strong className="text-[#F4F4F6] font-medium">Aviso honesto sobre o LoreMotion (verificado em 29/12/2026):</strong> grátis, vertical 9:16, clipes de 5s em 720p sem marca d'água e custo 0 créditos (não debita Flow nem Firefly). Possui fila de espera e anúncio (pre-roll) antes de gerar, o que pode atrasar a produção; os termos gratuitos podem mudar — confira antes de gerar em lote.
+        </p>
       </section>
 
       {/* Resumo de duração (~60s) e saldo de créditos */}
@@ -336,7 +353,7 @@ export function QueueView({
         >
           <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
           <p className="tabular-nums">
-            O custo total das cenas supera seu saldo em {Math.abs(projectedAfterQueue)} créditos. Você pode mover cenas para o WanGP no Google Colab (0 créditos) ou ajustar o saldo acima.
+            O custo total das cenas supera seu saldo em {Math.abs(projectedAfterQueue)} créditos. Você pode mover cenas para o LoreMotion (grátis, 5s, 0 créditos), para o WanGP no Google Colab (0 créditos) ou ajustar o saldo acima.
           </p>
         </div>
       )}
@@ -433,7 +450,15 @@ export function QueueView({
                     </label>
                     <select
                       value={item.tool === 'WanGP Colab' ? 'WanGP no Google Colab' : item.tool}
-                      onChange={(e) => onUpdateTask(item.id, { tool: e.target.value as QueueTool })}
+                      onChange={(e) => {
+                        const nextTool = e.target.value as QueueTool;
+                        onUpdateTask(
+                          item.id,
+                          nextTool === 'LoreMotion'
+                            ? { tool: nextTool, credits: 0 }
+                            : { tool: nextTool }
+                        );
+                      }}
                       aria-label={`Ferramenta da cena ${idx + 1}`}
                       className="w-full min-h-[44px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 text-sm text-[#F4F4F6] focus:border-amber-500/70 focus:outline-none"
                     >
@@ -468,7 +493,7 @@ export function QueueView({
                     <textarea
                       value={item.prompt}
                       onChange={(e) => onUpdateTask(item.id, { prompt: e.target.value })}
-                      placeholder="Prompt pronto para colar no Google Flow, WanGP Colab ou Adobe Firefly..."
+                      placeholder="Prompt pronto para colar no Google Flow, LoreMotion (5s), Adobe Firefly ou WanGP Colab..."
                       className="w-full min-h-[70px] px-3.5 py-2.5 rounded-xl bg-[#0F1115] border border-white/[0.08] font-mono text-[13px] leading-relaxed text-[#D8DCE3] placeholder:text-[#7C8492] focus:border-amber-500/70 focus:outline-none resize-y"
                     />
                   </div>
@@ -566,7 +591,11 @@ export function QueueView({
             <select
               id="queue-tool"
               value={tool}
-              onChange={(e) => setTool(e.target.value as QueueTool)}
+              onChange={(e) => {
+                const nextTool = e.target.value as QueueTool;
+                setTool(nextTool);
+                if (nextTool === 'LoreMotion') setCredits('0');
+              }}
               className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#1A1D23] border border-white/10 text-[15px] text-[#F4F4F6] focus:border-amber-500/70 focus:outline-none"
             >
               {TOOLS.map((t) => (

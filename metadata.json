@@ -1,6 +1,6 @@
 {
   "name": "Legião Criador de Vídeos",
-  "description": "Ferramenta prática e mobile-first em português brasileiro para planejar vídeos curtos com fichas de personagem e cenário, planos de 5 a 8 segundos, prompts para Google Flow e WanGP no Colab, checklist de continuidade, fila de créditos e exportação em texto.",
+  "description": "Ferramenta prática e mobile-first em português brasileiro para planejar vídeos curtos com fichas de personagem e cenário, planos de 5 a 8 segundos, prompts para Google Flow, LoreMotion (5s grátis), Adobe Firefly e WanGP no Colab, checklist de continuidade, fila de créditos e exportação em texto.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

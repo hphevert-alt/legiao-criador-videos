@@ -52,7 +52,7 @@ export function ExportView({ project, onRestoreExample, onClearProject }: Export
           Exportar resumo completo
         </h1>
         <p className="text-sm sm:text-[15px] text-[#A8AEB8] mt-1">
-          Reúne fichas, planos, prompts para Google Flow e WanGP Colab, checklist e fila de créditos em um único texto.
+          Reúne fichas, planos, prompts para Google Flow, LoreMotion, Adobe Firefly e WanGP Colab, checklist e fila de créditos em um único texto.
         </p>
       </div>
 

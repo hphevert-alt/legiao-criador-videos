@@ -3,6 +3,7 @@ import { QueueItem, VideoProject } from '../types/project';
 export const OFFICIAL_GENERATOR_URLS = {
   flow: 'https://flow.google.com/',
   firefly: 'https://firefly.adobe.com/',
+  loreMotion: 'https://loremotion.com/generate',
   wangpRepo: 'https://github.com/deepbeepmeep/WanGP',
   colab: 'https://colab.research.google.com/',
 } as const;
@@ -11,6 +12,7 @@ export interface ScenePromptBundle {
   flow: string;
   firefly: string;
   wangp: string;
+  loremotion: string;
 }
 
 function clean(value: string | undefined, fallback: string): string {
@@ -135,14 +137,32 @@ export function buildDetailedScenePrompts(
     `Áudio/ambiente (mixar na aba Editor / Montagem): ${audio}.`,
   ].join('\n');
 
-  return { flow, firefly, wangp };
+  const adaptedTo5s = duration > 5;
+  const hasDialogue = audio.length > 0 && !/sem fala|no dialogue/i.test(audio);
+  const loremotion = [
+    `[LoreMotion | Cena ${sceneNum}/${totalScenes} · ${scene.title || 'Sem título'} · 5s · 720p · 9:16 vertical · Sem marca d'água]`,
+    adaptedTo5s
+      ? `Adaptação de ritmo: cena original de ${duration}s condensada em 5s rápidos mantendo o gancho principal.`
+      : `Ritmo: movimento rápido e detalhado do início ao fim (0–5s, nunca parado).`,
+    `Estilo visual: ${style}. Paleta: ${palette}. Iluminação: ${lighting}. Atmosfera: ${atmosphere}.`,
+    `Personagem (${charName}): ${charLook} Traços fixos: ${charTraits}${charExpr ? ` Expressão: ${charExpr}` : ''}.`,
+    `Cenário e objetos: ${location} Objetos fixos: ${objects}.`,
+    `Ação dinâmica em 5s: comece já em movimento — ${action}`,
+    `Câmera e lente: ${camera}. Lente ${lens}. Vertical 9:16, sem cortes bruscos.`,
+    `Áudio e fala: sons ambientes realistas (${atmosphere}).${hasDialogue ? ` Personagem fala na cena (${charVoice}): ${audio}.` : ''}`,
+    `Continuidade: ${continuity}`,
+    `QC de física e realismo: mãos e dedos anatômicos, rosto fiel e sem deformar, objetos com peso e contato corretos.`,
+    `Proibido: sem texto, sem legenda, sem logo, sem marca d'água, sem quadro parado. Negativo: ${negative}.`,
+  ].join('\n');
+
+  return { flow, firefly, wangp, loremotion };
 }
 
 export function buildAllScenesPackage(project: VideoProject): string {
   const header = [
     `PACOTE DE PROMPTS — ${project.projectTitle || 'Legião Criador de Vídeos'}`,
     `Para uso com o coordenador Muse / Claude · Formato ${project.aspectRatio} · Total: ${project.queue.length} cenas`,
-    `Observação: gerar os clipes fora (Flow / Firefly / WanGP), baixar e importar direto na aba Editor / Montagem.`,
+    `Observação: gerar os clipes fora (Flow / Firefly / LoreMotion / WanGP), baixar e importar direto na aba Editor / Montagem.`,
     ``,
     `FICHA RESUMIDA`,
     `- Personagem: ${clean(project.character.name, '—')} | ${clean(project.character.appearanceAndOutfit, '—')}`,
@@ -158,11 +178,12 @@ export function buildAllScenesPackage(project: VideoProject): string {
     return [
       `\n========================================`,
       `CENA ${scene.sceneNumber || idx + 1} (${scene.durationSec}s) — ${scene.title}`,
-      `Gerador: ${scene.tool} | Status: ${scene.status} | Custo estimado: ${scene.credits}`,
+      `Gerador: ${scene.tool} | Status: ${scene.status} | Custo estimado: ${scene.tool === 'LoreMotion' ? '0 (grátis)' : scene.credits}`,
       `========================================`,
       `\n--- VERSÃO GOOGLE FLOW ---\n${bundle.flow}`,
       `\n--- VERSÃO ADOBE FIREFLY ---\n${bundle.firefly}`,
       `\n--- VERSÃO WanGP (COLAB/PC) ---\n${bundle.wangp}`,
+      `\n--- VERSÃO LOREMOTION (5s · 9:16 · 720p grátis) ---\n${bundle.loremotion}`,
     ].join('\n');
   });
 

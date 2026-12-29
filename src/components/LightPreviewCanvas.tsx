@@ -269,7 +269,9 @@ export function LightPreviewCanvas({
 
           <p className="text-xs leading-relaxed text-[#C7CCD6] bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3">
             A geração pesada de vídeo acontece fora do celular, no{' '}
-            <strong className="text-[#F4F4F6] font-medium">Google Flow</strong> ou no{' '}
+            <strong className="text-[#F4F4F6] font-medium">Google Flow</strong>,{' '}
+            <strong className="text-[#F4F4F6] font-medium">LoreMotion</strong>,{' '}
+            <strong className="text-[#F4F4F6] font-medium">Adobe Firefly</strong> ou{' '}
             <strong className="text-[#F4F4F6] font-medium">WanGP (Google Colab)</strong>. O navegador aqui
             faz apenas planejamento leve e esta prévia segura com detecção de WebGPU e fallback em Canvas 2D.
           </p>

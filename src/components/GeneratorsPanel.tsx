@@ -49,7 +49,12 @@ const STATUS_LABELS: Record<(typeof STATUS_KEYS)[number], string> = {
   'na montagem': 'Na montagem',
 };
 
-const GENERATOR_OPTIONS: QueueTool[] = ['Google Flow', 'Adobe Firefly', 'WanGP no Google Colab'];
+const GENERATOR_OPTIONS: QueueTool[] = [
+  'Google Flow',
+  'LoreMotion',
+  'Adobe Firefly',
+  'WanGP no Google Colab',
+];
 
 function normalizeStatusKey(
   status: QueueStatus
@@ -59,7 +64,8 @@ function normalizeStatusKey(
   return status;
 }
 
-function getGeneratorBucket(tool: QueueTool): 'flow' | 'firefly' | 'colab' {
+function getGeneratorBucket(tool: QueueTool): 'flow' | 'firefly' | 'colab' | 'loremotion' {
+  if (tool === 'LoreMotion') return 'loremotion';
   if (tool === 'Adobe Firefly') return 'firefly';
   if (tool === 'WanGP no Google Colab' || tool === 'WanGP Colab') return 'colab';
   return 'flow';
@@ -76,7 +82,7 @@ export function GeneratorsPanel({
   isImportingScene,
 }: GeneratorsPanelProps) {
   const [selectedSceneId, setSelectedSceneId] = useState<string>(project.queue[0]?.id || '');
-  const [activePromptTab, setActivePromptTab] = useState<'flow' | 'firefly' | 'wangp'>('flow');
+  const [activePromptTab, setActivePromptTab] = useState<'flow' | 'firefly' | 'wangp' | 'loremotion'>('flow');
   const [isDragging, setIsDragging] = useState(false);
 
   const queue = project.queue;
@@ -102,12 +108,16 @@ export function GeneratorsPanel({
     return counts;
   }, [queue]);
 
-  // Totais estimados por gerador (todos e apenas pendentes)
+  // Totais estimados por gerador (LoreMotion é 0 créditos e não debita Flow/Firefly)
   const totalsByGen = useMemo(() => {
-    const all = { flow: 0, firefly: 0, colab: 0 };
+    const all = { flow: 0, firefly: 0, colab: 0, loremotionCount: 0 };
     const pending = { flow: 0, firefly: 0, colab: 0 };
     queue.forEach((item) => {
       const bucket = getGeneratorBucket(item.tool);
+      if (bucket === 'loremotion') {
+        all.loremotionCount += 1;
+        return;
+      }
       const cost = Math.max(0, Number(item.credits) || 0);
       all[bucket] += cost;
       if (normalizeStatusKey(item.status) === 'pendente') {
@@ -162,7 +172,7 @@ export function GeneratorsPanel({
             <span>Geradores externos e prompts por cena</span>
           </h2>
           <p className="text-xs text-[#A8AEB8] mt-0.5 tabular-nums">
-            Flow · Firefly · WanGP (Colab/PC) · {queue.length} {queue.length === 1 ? 'cena' : 'cenas'} ·{' '}
+            Flow · LoreMotion · Firefly · WanGP (Colab/PC) · {queue.length} {queue.length === 1 ? 'cena' : 'cenas'} ·{' '}
             {statusCounts['na montagem']} na montagem
           </p>
         </div>
@@ -178,8 +188,8 @@ export function GeneratorsPanel({
 
       {isOpen && (
         <div className="px-4 sm:px-6 pb-5 sm:pb-6 pt-2 border-t border-white/[0.06] space-y-6">
-          {/* 1) 3 Cartões de Geradores */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+          {/* 1) 4 Cartões de Geradores */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
             {/* Cartão Google Flow */}
             <article className="bg-[#1A1D23] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between gap-4">
               <div className="space-y-2">
@@ -190,7 +200,7 @@ export function GeneratorsPanel({
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed text-[#A8AEB8]">
-                  Gera clipes com áudio e continuidade visual usando os créditos da sua conta Google. Baixe o vídeo pronto e importe abaixo.
+                  Gera clipes com áudio e continuidade visual usando os créditos da sua conta Google (50/dia, renova às 00:35). Baixe o vídeo pronto e importe abaixo.
                 </p>
               </div>
               <a
@@ -200,6 +210,33 @@ export function GeneratorsPanel({
                 className="min-h-[46px] px-4 rounded-xl bg-amber-500 text-[#0B0C0E] hover:bg-amber-400 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
               >
                 <span>Abrir Flow</span>
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+            </article>
+
+            {/* Cartão LoreMotion (grátis testado) */}
+            <article className="bg-[#1A1D23] border border-amber-500/35 rounded-2xl p-4 flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-base font-semibold text-[#F4F4F6]">LoreMotion</h3>
+                  <span className="text-xs font-mono text-emerald-300 tabular-nums">
+                    Grátis · 0 créd. ({totalsByGen.all.loremotionCount} {totalsByGen.all.loremotionCount === 1 ? 'cena' : 'cenas'})
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#C7CCD6]">
+                  Testado em 29/12/2026: vertical <strong className="text-[#F4F4F6]">9:16</strong>, clipes de <strong className="text-[#F4F4F6]">5s</strong> em <strong className="text-[#F4F4F6]">720p sem marca d'água</strong>. Não debita créditos do Flow/Firefly.
+                </p>
+                <p className="text-[11.5px] leading-relaxed text-[#A8AEB8] bg-[#131519] border border-white/[0.06] rounded-xl p-2.5">
+                  Possui fila de espera e anúncio (pre-roll) antes de gerar; os termos gratuitos podem mudar — confira antes de gerar em lote. Fluxo: gerar no LoreMotion → baixar MP4 720p sem marca → usar “Importar clipe gerado” na cena abaixo.
+                </p>
+              </div>
+              <a
+                href={OFFICIAL_GENERATOR_URLS.loreMotion}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[46px] px-4 rounded-xl bg-amber-500 text-[#0B0C0E] hover:bg-amber-400 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <span>Abrir LoreMotion</span>
                 <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
               </a>
             </article>
@@ -214,7 +251,7 @@ export function GeneratorsPanel({
                   </span>
                 </div>
                 <p className="text-xs leading-relaxed text-[#A8AEB8]">
-                  Geração externa de vídeo conforme créditos gratuitos/da sua conta Adobe. Ótimo para planos complementares e detalhes.
+                  Geração externa de vídeo somente no uso gratuito da sua conta Adobe (sem pagar nada). Ótimo para planos complementares e detalhes.
                 </p>
               </div>
               <a
@@ -458,9 +495,15 @@ export function GeneratorsPanel({
                         ? 'WanGP no Google Colab'
                         : selectedScene.tool
                     }
-                    onChange={(e) =>
-                      onUpdateQueueScene(selectedScene.id, { tool: e.target.value as QueueTool })
-                    }
+                    onChange={(e) => {
+                      const nextTool = e.target.value as QueueTool;
+                      onUpdateQueueScene(
+                        selectedScene.id,
+                        nextTool === 'LoreMotion'
+                          ? { tool: nextTool, credits: 0 }
+                          : { tool: nextTool }
+                      );
+                    }}
                     className="w-full min-h-[42px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 text-sm text-[#F4F4F6] focus:border-amber-500/70 focus:outline-none"
                   >
                     {GENERATOR_OPTIONS.map((opt) => (
@@ -493,31 +536,39 @@ export function GeneratorsPanel({
 
                 <div>
                   <label htmlFor="gen-scene-cost" className="block text-xs text-[#A8AEB8] mb-1">
-                    Custo estimado ({getGeneratorBucket(selectedScene.tool) === 'colab' ? 'horas GPU' : 'créditos'})
+                    Custo estimado (
+                    {getGeneratorBucket(selectedScene.tool) === 'colab'
+                      ? 'horas GPU'
+                      : getGeneratorBucket(selectedScene.tool) === 'loremotion'
+                      ? 'grátis = 0'
+                      : 'créditos'}
+                    )
                   </label>
                   <input
                     id="gen-scene-cost"
                     type="number"
                     min={0}
                     step={getGeneratorBucket(selectedScene.tool) === 'colab' ? 0.5 : 1}
-                    value={selectedScene.credits}
+                    value={selectedScene.tool === 'LoreMotion' ? 0 : selectedScene.credits}
+                    disabled={selectedScene.tool === 'LoreMotion'}
                     onChange={(e) =>
                       onUpdateQueueScene(selectedScene.id, {
                         credits: Math.max(0, Number(e.target.value) || 0),
                       })
                     }
-                    className="w-full min-h-[42px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 font-mono text-sm text-[#F4F4F6] tabular-nums focus:border-amber-500/70 focus:outline-none"
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 font-mono text-sm text-[#F4F4F6] tabular-nums focus:border-amber-500/70 focus:outline-none disabled:opacity-60"
                   />
                 </div>
               </div>
 
-              {/* 3 Versões do prompt detalhado */}
+              {/* 4 Versões do prompt detalhado */}
               <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="grid grid-cols-3 gap-1.5 bg-[#1A1D23] p-1 rounded-xl border border-white/[0.06] w-full sm:w-auto">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-[#1A1D23] p-1 rounded-xl border border-white/[0.06] w-full sm:w-auto">
                     {(
                       [
                         { id: 'flow', label: 'Flow' },
+                        { id: 'loremotion', label: 'LoreMotion' },
                         { id: 'firefly', label: 'Firefly' },
                         { id: 'wangp', label: 'WanGP' },
                       ] as const
@@ -526,7 +577,7 @@ export function GeneratorsPanel({
                         key={tab.id}
                         type="button"
                         onClick={() => setActivePromptTab(tab.id)}
-                        className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        className={`min-h-[40px] px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                           activePromptTab === tab.id
                             ? 'bg-amber-500 text-[#0B0C0E]'
                             : 'text-[#C7CCD6] hover:text-[#F4F4F6]'
@@ -539,7 +590,15 @@ export function GeneratorsPanel({
 
                   <CopyButton
                     text={promptBundle[activePromptTab]}
-                    label={`Copiar prompt (${activePromptTab === 'flow' ? 'Flow' : activePromptTab === 'firefly' ? 'Firefly' : 'WanGP'})`}
+                    label={`Copiar prompt (${
+                      activePromptTab === 'flow'
+                        ? 'Flow'
+                        : activePromptTab === 'loremotion'
+                        ? 'LoreMotion'
+                        : activePromptTab === 'firefly'
+                        ? 'Firefly'
+                        : 'WanGP'
+                    })`}
                     copiedLabel="Copiado!"
                     variant="primary"
                   />
@@ -569,7 +628,7 @@ export function GeneratorsPanel({
                     Importar clipe gerado para Cena {selectedScene.sceneNumber || selectedIndex + 1}
                   </p>
                   <p className="text-xs text-[#A8AEB8] mt-0.5 leading-relaxed">
-                    Arraste o vídeo aqui ou toque no botão. Ele entra na posição da cena na timeline e marca o status como <strong className="text-[#F4F4F6]">na montagem</strong>.
+                    Fluxo LoreMotion/Flow/Firefly/WanGP: gere fora → baixe o MP4 (no LoreMotion: 720p sem marca d'água) → arraste aqui ou toque no botão. Ele entra na posição da cena na timeline e marca o status como <strong className="text-[#F4F4F6]">na montagem</strong>, sem duplicar sem avisar.
                     {existingClipsForSelected > 0 && (
                       <span className="text-amber-300">
                         {' '}
@@ -609,11 +668,11 @@ export function GeneratorsPanel({
               </li>
               <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
                 <strong className="text-amber-400 font-mono block mb-1">2.</strong>
-                Gere os clipes fora, no Flow, Firefly ou WanGP.
+                Gere os clipes fora, no Flow, LoreMotion, Firefly ou WanGP.
               </li>
               <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
                 <strong className="text-amber-400 font-mono block mb-1">3.</strong>
-                Baixe cada clipe gerado para o aparelho.
+                Baixe cada clipe MP4 (720p sem marca no LoreMotion).
               </li>
               <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
                 <strong className="text-amber-400 font-mono block mb-1">4.</strong>

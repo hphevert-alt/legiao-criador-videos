@@ -26,6 +26,11 @@ export function createDefaultMuseChecklist(): MuseCheckItem[] {
       checked: false,
     },
     {
+      id: 'muse-chk-lore',
+      label: 'LoreMotion testado (grátis 9:16 5s 720p sem marca, fila + anúncio, custo 0) considerado p/ poupar Flow',
+      checked: false,
+    },
+    {
       id: 'muse-chk-4',
       label: 'Narrador único dobrou tudo',
       checked: false,

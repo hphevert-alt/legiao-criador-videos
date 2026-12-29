@@ -2,6 +2,7 @@ import { FormEvent, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
+  ExternalLink,
   Pencil,
   Plus,
   RotateCcw,
@@ -11,6 +12,8 @@ import {
 } from 'lucide-react';
 import { FlowDailyBudget, MuseCheckItem, MuseState, QueueItem } from '../types/project';
 import { createDefaultMuseChecklist, createId, getTodayDateBR } from '../data/defaultProject';
+import { OFFICIAL_GENERATOR_URLS } from '../utils/scenePromptBuilder';
+import { CopyButton } from './CopyButton';
 
 interface CoordenadorMuseViewProps {
   muse: MuseState;
@@ -19,7 +22,13 @@ interface CoordenadorMuseViewProps {
   onNotify: (msg: string) => void;
 }
 
-const FIXED_RULES: Array<{ num: string; title: string; detail: string; emphasis?: string }> = [
+const FIXED_RULES: Array<{
+  num: string;
+  title: string;
+  detail: string;
+  emphasis?: string;
+  action?: { label: string; url: string };
+}> = [
   {
     num: '01',
     title: 'Créditos Flow (50/dia · renova 00:35)',
@@ -75,6 +84,17 @@ const FIXED_RULES: Array<{ num: string; title: string; detail: string; emphasis?
     title: 'Aprovação antes de publicar',
     detail:
       'Regra final inegociável: nada é publicado sem aprovação prévia e explícita do dono do canal.',
+  },
+  {
+    num: '10',
+    title: 'LoreMotion (grátis · testado 29/12/2026)',
+    detail:
+      "Gerador vertical 9:16, clipes de 5s em 720p, sem marca d'água e custo 0 créditos (não debita Google Flow nem Adobe Firefly). Possui fila de espera e anúncio (pre-roll) antes de gerar, o que pode atrasar; os termos gratuitos podem mudar — confira antes de gerar em lote.",
+    emphasis: 'Use para poupar créditos do Flow · adapte cenas de 6s–8s para 5s',
+    action: {
+      label: 'Abrir LoreMotion',
+      url: OFFICIAL_GENERATOR_URLS.loreMotion,
+    },
   },
 ];
 
@@ -196,6 +216,33 @@ export function CoordenadorMuseView({
     setConfirmRestore(false);
     onNotify('Lista padrão de autoverificação restaurada.');
   };
+
+  const coordinatorPrompt = useMemo(() => {
+    const lines = [
+      'Você é o Coordenador Muse do canal Legião. Siga RIGOROSAMENTE estas 10 regras fixas de produção:',
+      '',
+      ...FIXED_RULES.map((rule) => `${rule.num}. ${rule.title}: ${rule.detail}`),
+      '',
+      `Resumo do dia (Google Flow — renovação às 00:35 · ciclo ${flowDaily.lastResetDate}):`,
+      `- Orçamento diário: ${flowDaily.dailyLimit} créditos`,
+      `- Usados hoje: ${flowDaily.usedToday} créditos`,
+      `- Restantes hoje: ${remainingToday} créditos`,
+      `- Pendentes na fila (Flow): ${pendingFlowInQueue} créditos`,
+      `- Saldo após fila pendente: ${projectedAfterQueue} créditos (reserva mínima: ${flowDaily.reserveForNext})`,
+      '',
+      `Ordem sugerida de custo: LoreMotion (0 créd., 9:16, 5s, 720p sem marca, fila + anúncio — ${OFFICIAL_GENERATOR_URLS.loreMotion}) e Firefly gratuito para poupar Flow; Google Flow para cenas prioritárias; WanGP no Colab como plano B.`,
+      'Entregue os prompts detalhados cena a cena (no LoreMotion, sempre condensados em 5s com movimento contínuo, sem texto/logo/marca e com QC de física/realismo), valide áudio = vídeo e continuidade, e aguarde minha aprovação antes de publicar.',
+    ];
+    return lines.join('\n');
+  }, [
+    flowDaily.dailyLimit,
+    flowDaily.lastResetDate,
+    flowDaily.reserveForNext,
+    flowDaily.usedToday,
+    pendingFlowInQueue,
+    projectedAfterQueue,
+    remainingToday,
+  ]);
 
   return (
     <div className="space-y-6">
@@ -357,17 +404,17 @@ export function CoordenadorMuseView({
             />
             <p className="leading-relaxed">
               {exceedsDaily
-                ? `Atenção: o gasto de hoje somado às cenas pendentes do Flow passa o limite de ${flowDaily.dailyLimit} créditos/dia. Mova cenas para Firefly (grátis) ou WanGP no Colab (plano B).`
+                ? `Atenção: o gasto de hoje somado às cenas pendentes do Flow passa o limite de ${flowDaily.dailyLimit} créditos/dia. Mova cenas para LoreMotion (grátis, 5s, 720p sem marca), Firefly (grátis) ou WanGP no Colab (plano B).`
                 : `Aviso de reserva: o saldo restante (${remainingToday} hoje / ${projectedAfterQueue} após fila pendente) fica abaixo da reserva mínima de ${flowDaily.reserveForNext} créditos para os próximos temas.`}
             </p>
           </div>
         )}
       </section>
 
-      {/* Regras fixas de produção (9 cartões) */}
+      {/* Regras fixas de produção (10 cartões) */}
       <section className="space-y-3">
         <h2 className="text-lg font-semibold text-[#F4F4F6]">Regras fixas de produção</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
           {FIXED_RULES.map((rule) => (
             <article
               key={rule.num}
@@ -376,14 +423,47 @@ export function CoordenadorMuseView({
               <p className="text-xs font-mono text-amber-400 tabular-nums">Regra {rule.num}</p>
               <h3 className="text-base font-semibold text-[#F4F4F6] leading-snug">{rule.title}</h3>
               <p className="text-sm text-[#C7CCD6] leading-relaxed flex-1">{rule.detail}</p>
-              {rule.emphasis && (
-                <p className="text-xs text-[#A8AEB8] pt-2 border-t border-white/[0.06]">
-                  {rule.emphasis}
-                </p>
+              {(rule.emphasis || rule.action) && (
+                <div className="pt-2 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2">
+                  {rule.emphasis && (
+                    <p className="text-xs text-[#A8AEB8]">{rule.emphasis}</p>
+                  )}
+                  {rule.action && (
+                    <a
+                      href={rule.action.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[42px] px-3.5 rounded-xl bg-[#1A1D23] border border-white/10 text-xs font-semibold text-[#F4F4F6] hover:bg-[#232730] inline-flex items-center gap-1.5 whitespace-nowrap"
+                    >
+                      <span>{rule.action.label}</span>
+                      <ExternalLink className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
               )}
             </article>
           ))}
         </div>
+      </section>
+
+      {/* Prompt copiável do Coordenador Muse */}
+      <section className="bg-[#131519] border border-white/[0.08] rounded-2xl p-4 sm:p-6 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-[#F4F4F6]">Prompt do Coordenador Muse</h2>
+            <p className="text-xs sm:text-sm text-[#A8AEB8] mt-0.5">
+              Copie todas as 10 regras (incluindo LoreMotion) e o saldo atual do Flow em 1 clique.
+            </p>
+          </div>
+          <CopyButton
+            text={coordinatorPrompt}
+            label="Copiar prompt do coordenador"
+            variant="primary"
+          />
+        </div>
+        <pre className="w-full max-h-[260px] overflow-auto rounded-xl bg-[#0B0C0E] border border-white/[0.08] p-3.5 text-[12.5px] leading-relaxed font-mono text-[#D8DCE3] whitespace-pre-wrap break-words">
+          {coordinatorPrompt}
+        </pre>
       </section>
 
       {/* Autoverificação (checklist editável salvo em localStorage) */}
