@@ -1,0 +1,632 @@
+import { ChangeEvent, DragEvent, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  ExternalLink,
+  Info,
+  Layers,
+  Upload,
+} from 'lucide-react';
+import {
+  GeneratorBalances,
+  QueueItem,
+  QueueStatus,
+  QueueTool,
+  VideoProject,
+} from '../types/project';
+import {
+  buildAllScenesPackage,
+  buildDetailedScenePrompts,
+  OFFICIAL_GENERATOR_URLS,
+} from '../utils/scenePromptBuilder';
+import { CopyButton } from './CopyButton';
+
+interface GeneratorsPanelProps {
+  project: VideoProject;
+  isOpen: boolean;
+  onToggleOpen: () => void;
+  onUpdateBalances: (balances: GeneratorBalances) => void;
+  onUpdateQueueScene: (id: string, patch: Partial<QueueItem>) => void;
+  onImportSceneClip: (scene: QueueItem, file: File) => void;
+  existingClipCountForScene: (sceneId: string) => number;
+  isImportingScene: boolean;
+}
+
+const STATUS_KEYS: Array<'pendente' | 'gerando' | 'aprovada' | 'baixada' | 'na montagem'> = [
+  'pendente',
+  'gerando',
+  'aprovada',
+  'baixada',
+  'na montagem',
+];
+
+const STATUS_LABELS: Record<(typeof STATUS_KEYS)[number], string> = {
+  pendente: 'Pendente',
+  gerando: 'Gerando',
+  aprovada: 'Aprovada',
+  baixada: 'Baixada',
+  'na montagem': 'Na montagem',
+};
+
+const GENERATOR_OPTIONS: QueueTool[] = ['Google Flow', 'Adobe Firefly', 'WanGP no Google Colab'];
+
+function normalizeStatusKey(
+  status: QueueStatus
+): 'pendente' | 'gerando' | 'aprovada' | 'baixada' | 'na montagem' {
+  if (status === 'pronto') return 'aprovada';
+  if (status === 'erro') return 'pendente';
+  return status;
+}
+
+function getGeneratorBucket(tool: QueueTool): 'flow' | 'firefly' | 'colab' {
+  if (tool === 'Adobe Firefly') return 'firefly';
+  if (tool === 'WanGP no Google Colab' || tool === 'WanGP Colab') return 'colab';
+  return 'flow';
+}
+
+export function GeneratorsPanel({
+  project,
+  isOpen,
+  onToggleOpen,
+  onUpdateBalances,
+  onUpdateQueueScene,
+  onImportSceneClip,
+  existingClipCountForScene,
+  isImportingScene,
+}: GeneratorsPanelProps) {
+  const [selectedSceneId, setSelectedSceneId] = useState<string>(project.queue[0]?.id || '');
+  const [activePromptTab, setActivePromptTab] = useState<'flow' | 'firefly' | 'wangp'>('flow');
+  const [isDragging, setIsDragging] = useState(false);
+
+  const queue = project.queue;
+  const selectedIndex = useMemo(() => {
+    const found = queue.findIndex((s) => s.id === selectedSceneId);
+    return found >= 0 ? found : 0;
+  }, [queue, selectedSceneId]);
+
+  const selectedScene = queue[selectedIndex];
+
+  // Contadores de status da fila
+  const statusCounts = useMemo(() => {
+    const counts = {
+      pendente: 0,
+      gerando: 0,
+      aprovada: 0,
+      baixada: 0,
+      'na montagem': 0,
+    };
+    queue.forEach((item) => {
+      counts[normalizeStatusKey(item.status)] += 1;
+    });
+    return counts;
+  }, [queue]);
+
+  // Totais estimados por gerador (todos e apenas pendentes)
+  const totalsByGen = useMemo(() => {
+    const all = { flow: 0, firefly: 0, colab: 0 };
+    const pending = { flow: 0, firefly: 0, colab: 0 };
+    queue.forEach((item) => {
+      const bucket = getGeneratorBucket(item.tool);
+      const cost = Math.max(0, Number(item.credits) || 0);
+      all[bucket] += cost;
+      if (normalizeStatusKey(item.status) === 'pendente') {
+        pending[bucket] += cost;
+      }
+    });
+    return { all, pending };
+  }, [queue]);
+
+  const balances = project.editorMeta.generatorBalances;
+  const flowShortfall = balances.flow < totalsByGen.pending.flow;
+  const fireflyShortfall = balances.firefly < totalsByGen.pending.firefly;
+  const colabShortfall = balances.colabHours < totalsByGen.pending.colab;
+  const hasAnyShortfall = flowShortfall || fireflyShortfall || colabShortfall;
+
+  const promptBundle = useMemo(() => {
+    if (!selectedScene) return null;
+    return buildDetailedScenePrompts(project, selectedScene, selectedIndex);
+  }, [project, selectedScene, selectedIndex]);
+
+  const allPackageText = useMemo(() => buildAllScenesPackage(project), [project]);
+
+  const handleFileInput = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !selectedScene) return;
+    onImportSceneClip(selectedScene, file);
+  };
+
+  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = Array.from(e.dataTransfer.files).find((f) => f.type.startsWith('video/')) || e.dataTransfer.files[0];
+    if (!file || !selectedScene) return;
+    onImportSceneClip(selectedScene, file);
+  };
+
+  const existingClipsForSelected = selectedScene ? existingClipCountForScene(selectedScene.id) : 0;
+
+  return (
+    <section className="bg-[#131519] border border-white/[0.08] rounded-2xl overflow-hidden">
+      {/* Cabeçalho recolhível */}
+      <button
+        type="button"
+        onClick={onToggleOpen}
+        aria-expanded={isOpen}
+        className="w-full min-h-[58px] px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.02] transition-colors cursor-pointer"
+      >
+        <div className="min-w-0">
+          <h2 className="text-base sm:text-lg font-semibold text-[#F4F4F6] flex items-center gap-2">
+            <Layers className="w-5 h-5 text-amber-400 shrink-0" aria-hidden="true" />
+            <span>Geradores externos e prompts por cena</span>
+          </h2>
+          <p className="text-xs text-[#A8AEB8] mt-0.5 tabular-nums">
+            Flow · Firefly · WanGP (Colab/PC) · {queue.length} {queue.length === 1 ? 'cena' : 'cenas'} ·{' '}
+            {statusCounts['na montagem']} na montagem
+          </p>
+        </div>
+        <span className="min-h-[38px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 text-xs font-medium text-[#D8DCE3] inline-flex items-center gap-1.5 shrink-0">
+          <span>{isOpen ? 'Recolher' : 'Abrir'}</span>
+          {isOpen ? (
+            <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+          )}
+        </span>
+      </button>
+
+      {isOpen && (
+        <div className="px-4 sm:px-6 pb-5 sm:pb-6 pt-2 border-t border-white/[0.06] space-y-6">
+          {/* 1) 3 Cartões de Geradores */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+            {/* Cartão Google Flow */}
+            <article className="bg-[#1A1D23] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-base font-semibold text-[#F4F4F6]">Google Flow</h3>
+                  <span className="text-xs font-mono text-[#A8AEB8] tabular-nums">
+                    Fila: {totalsByGen.all.flow} créd.
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#A8AEB8]">
+                  Gera clipes com áudio e continuidade visual usando os créditos da sua conta Google. Baixe o vídeo pronto e importe abaixo.
+                </p>
+              </div>
+              <a
+                href={OFFICIAL_GENERATOR_URLS.flow}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[46px] px-4 rounded-xl bg-amber-500 text-[#0B0C0E] hover:bg-amber-400 text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <span>Abrir Flow</span>
+                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </a>
+            </article>
+
+            {/* Cartão Adobe Firefly */}
+            <article className="bg-[#1A1D23] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-base font-semibold text-[#F4F4F6]">Adobe Firefly</h3>
+                  <span className="text-xs font-mono text-[#A8AEB8] tabular-nums">
+                    Fila: {totalsByGen.all.firefly} créd.
+                  </span>
+                </div>
+                <p className="text-xs leading-relaxed text-[#A8AEB8]">
+                  Geração externa de vídeo conforme créditos gratuitos/da sua conta Adobe. Ótimo para planos complementares e detalhes.
+                </p>
+              </div>
+              <a
+                href={OFFICIAL_GENERATOR_URLS.firefly}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[46px] px-4 rounded-xl bg-[#131519] border border-white/15 text-[#F4F4F6] hover:bg-[#232730] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+              >
+                <span>Abrir Firefly</span>
+                <ExternalLink className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
+              </a>
+            </article>
+
+            {/* Cartão WanGP (Colab/PC) */}
+            <article className="bg-[#1A1D23] border border-white/[0.08] rounded-2xl p-4 flex flex-col justify-between gap-4">
+              <div className="space-y-2.5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <h3 className="text-base font-semibold text-[#F4F4F6]">WanGP (Colab/PC)</h3>
+                  <span className="text-xs font-mono text-[#A8AEB8] tabular-nums">
+                    Fila: {totalsByGen.all.colab}h GPU
+                  </span>
+                </div>
+                {/* Declaração honesta obrigatória sobre o WanGP */}
+                <div className="bg-[#131519] border border-white/[0.07] rounded-xl p-3 space-y-1.5 text-[12px] leading-relaxed text-[#C7CCD6]">
+                  <p className="font-semibold text-[#F4F4F6] flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                    <span>Aviso honesto · verificado em 29/12/2026</span>
+                  </p>
+                  <p>
+                    No GitHub oficial <strong className="text-[#F4F4F6]">deepbeepmeep/WanGP</strong>, o WanGP é um programa Python/PyTorch com CUDA (mínimo 4 GB de VRAM e 8 GB de RAM; modelos de vários GB). O navegador é apenas a interface dele.
+                  </p>
+                  <p>
+                    O modelo pesado <strong>NÃO roda</strong> nesta página estática (GitHub Pages) nem no celular: gere fora (PC com GPU ou Colab) e importe o clipe pronto aqui.
+                  </p>
+                  <p>
+                    <strong>Licença WanGP Community License 2.0:</strong> uso gratuito e modificação para uso próprio, mas proibido vender, fazer white-label ou embutir em produto pago/hospedado sem licença comercial. Por isso este app apenas linka para o projeto oficial, sem copiar código dele (os modelos têm licenças próprias).
+                  </p>
+                  <p className="text-[#A8AEB8]">
+                    Não foi encontrado notebook Colab oficial do WanGP: os atalhos abrem o Colab e o repositório oficial para seguir as instruções de lá (sem links de terceiros não verificados).
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2">
+                <a
+                  href={OFFICIAL_GENERATOR_URLS.colab}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#131519] border border-white/15 text-[#F4F4F6] hover:bg-[#232730] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <span>Abrir Colab (WanGP)</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                </a>
+                <a
+                  href={OFFICIAL_GENERATOR_URLS.wangpRepo}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-3 rounded-xl bg-[#131519] border border-white/15 text-[#F4F4F6] hover:bg-[#232730] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+                >
+                  <span>Repositório WanGP</span>
+                  <ExternalLink className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
+                </a>
+              </div>
+            </article>
+          </div>
+
+          {/* 2) Fila, créditos por gerador e status */}
+          <div className="bg-[#0F1115] border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-[#F4F4F6]">
+                Resumo da fila e controle manual de créditos
+              </h3>
+              <p className="text-xs text-[#A8AEB8]">
+                Controle manual neste aparelho — o app não acessa suas contas externas.
+              </p>
+            </div>
+
+            {/* Contadores por status (texto limpo sem pílulas decorativas) */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              {STATUS_KEYS.map((key) => (
+                <div
+                  key={key}
+                  className="bg-[#1A1D23] border border-white/[0.06] rounded-xl px-3 py-2.5 flex items-center justify-between gap-2"
+                >
+                  <span className="text-xs text-[#A8AEB8] truncate">{STATUS_LABELS[key]}</span>
+                  <span className="text-base font-bold font-mono text-[#F4F4F6] tabular-nums">
+                    {statusCounts[key]}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Saldos editáveis por gerador */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div
+                className={`bg-[#1A1D23] border rounded-xl p-3 space-y-2 ${
+                  flowShortfall ? 'border-amber-500/60' : 'border-white/[0.06]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <label htmlFor="bal-flow" className="font-medium text-[#F4F4F6]">
+                    Saldo Flow (créd.)
+                  </label>
+                  <span className="font-mono text-[#A8AEB8] tabular-nums">
+                    Pend.: {totalsByGen.pending.flow}
+                  </span>
+                </div>
+                <input
+                  id="bal-flow"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={balances.flow}
+                  onChange={(e) =>
+                    onUpdateBalances({ ...balances, flow: Math.max(0, Number(e.target.value) || 0) })
+                  }
+                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#131519] border border-white/10 font-mono text-sm text-[#F4F4F6] tabular-nums focus:border-amber-500/70 focus:outline-none"
+                />
+              </div>
+
+              <div
+                className={`bg-[#1A1D23] border rounded-xl p-3 space-y-2 ${
+                  fireflyShortfall ? 'border-amber-500/60' : 'border-white/[0.06]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <label htmlFor="bal-firefly" className="font-medium text-[#F4F4F6]">
+                    Saldo Firefly (créd.)
+                  </label>
+                  <span className="font-mono text-[#A8AEB8] tabular-nums">
+                    Pend.: {totalsByGen.pending.firefly}
+                  </span>
+                </div>
+                <input
+                  id="bal-firefly"
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={balances.firefly}
+                  onChange={(e) =>
+                    onUpdateBalances({ ...balances, firefly: Math.max(0, Number(e.target.value) || 0) })
+                  }
+                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#131519] border border-white/10 font-mono text-sm text-[#F4F4F6] tabular-nums focus:border-amber-500/70 focus:outline-none"
+                />
+              </div>
+
+              <div
+                className={`bg-[#1A1D23] border rounded-xl p-3 space-y-2 ${
+                  colabShortfall ? 'border-amber-500/60' : 'border-white/[0.06]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <label htmlFor="bal-colab" className="font-medium text-[#F4F4F6]">
+                    Colab / WanGP (horas GPU)
+                  </label>
+                  <span className="font-mono text-[#A8AEB8] tabular-nums">
+                    Pend.: {totalsByGen.pending.colab}h
+                  </span>
+                </div>
+                <input
+                  id="bal-colab"
+                  type="number"
+                  min={0}
+                  step={0.5}
+                  value={balances.colabHours}
+                  onChange={(e) =>
+                    onUpdateBalances({
+                      ...balances,
+                      colabHours: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className="w-full min-h-[42px] px-3 rounded-lg bg-[#131519] border border-white/10 font-mono text-sm text-[#F4F4F6] tabular-nums focus:border-amber-500/70 focus:outline-none"
+                />
+              </div>
+            </div>
+
+            {hasAnyShortfall && (
+              <div
+                role="alert"
+                className="flex items-start gap-2.5 bg-amber-500/10 border border-amber-500/35 rounded-xl p-3 text-xs text-amber-100"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
+                <p>
+                  Atenção: o saldo atual não cobre todas as cenas pendentes em:{' '}
+                  {[
+                    flowShortfall ? `Flow (faltam ${totalsByGen.pending.flow - balances.flow} créd.)` : '',
+                    fireflyShortfall
+                      ? `Firefly (faltam ${totalsByGen.pending.firefly - balances.firefly} créd.)`
+                      : '',
+                    colabShortfall
+                      ? `Colab/WanGP (faltam ${(totalsByGen.pending.colab - balances.colabHours).toFixed(1)}h)`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                  .
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* 3) Prompt detalhado copiável + Importação direta na montagem */}
+          {selectedScene && promptBundle ? (
+            <div className="bg-[#0F1115] border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-4">
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
+                <div className="flex-1 min-w-0">
+                  <label htmlFor="gen-scene-select" className="block text-xs font-medium text-[#A8AEB8] mb-1.5">
+                    Cena selecionada (da Fila de cenas)
+                  </label>
+                  <select
+                    id="gen-scene-select"
+                    value={selectedScene.id}
+                    onChange={(e) => setSelectedSceneId(e.target.value)}
+                    className="w-full min-h-[46px] px-3.5 rounded-xl bg-[#1A1D23] border border-white/10 text-sm text-[#F4F4F6] focus:border-amber-500/70 focus:outline-none"
+                  >
+                    {queue.map((s, idx) => (
+                      <option key={s.id} value={s.id}>
+                        Cena {s.sceneNumber || idx + 1} · {s.title} ({s.durationSec}s) — {s.status}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <CopyButton
+                  text={allPackageText}
+                  label="Copiar pacote de todas as cenas"
+                  copiedLabel="Pacote copiado!"
+                  variant="secondary"
+                />
+              </div>
+
+              {/* Controles rápidos da cena selecionada */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label htmlFor="gen-scene-tool" className="block text-xs text-[#A8AEB8] mb-1">
+                    Gerador da cena
+                  </label>
+                  <select
+                    id="gen-scene-tool"
+                    value={
+                      selectedScene.tool === 'WanGP Colab'
+                        ? 'WanGP no Google Colab'
+                        : selectedScene.tool
+                    }
+                    onChange={(e) =>
+                      onUpdateQueueScene(selectedScene.id, { tool: e.target.value as QueueTool })
+                    }
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 text-sm text-[#F4F4F6] focus:border-amber-500/70 focus:outline-none"
+                  >
+                    {GENERATOR_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="gen-scene-status" className="block text-xs text-[#A8AEB8] mb-1">
+                    Status da cena
+                  </label>
+                  <select
+                    id="gen-scene-status"
+                    value={normalizeStatusKey(selectedScene.status)}
+                    onChange={(e) =>
+                      onUpdateQueueScene(selectedScene.id, { status: e.target.value as QueueStatus })
+                    }
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 text-sm text-[#F4F4F6] focus:border-amber-500/70 focus:outline-none"
+                  >
+                    {STATUS_KEYS.map((st) => (
+                      <option key={st} value={st}>
+                        {STATUS_LABELS[st]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="gen-scene-cost" className="block text-xs text-[#A8AEB8] mb-1">
+                    Custo estimado ({getGeneratorBucket(selectedScene.tool) === 'colab' ? 'horas GPU' : 'créditos'})
+                  </label>
+                  <input
+                    id="gen-scene-cost"
+                    type="number"
+                    min={0}
+                    step={getGeneratorBucket(selectedScene.tool) === 'colab' ? 0.5 : 1}
+                    value={selectedScene.credits}
+                    onChange={(e) =>
+                      onUpdateQueueScene(selectedScene.id, {
+                        credits: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 font-mono text-sm text-[#F4F4F6] tabular-nums focus:border-amber-500/70 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* 3 Versões do prompt detalhado */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="grid grid-cols-3 gap-1.5 bg-[#1A1D23] p-1 rounded-xl border border-white/[0.06] w-full sm:w-auto">
+                    {(
+                      [
+                        { id: 'flow', label: 'Flow' },
+                        { id: 'firefly', label: 'Firefly' },
+                        { id: 'wangp', label: 'WanGP' },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setActivePromptTab(tab.id)}
+                        className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                          activePromptTab === tab.id
+                            ? 'bg-amber-500 text-[#0B0C0E]'
+                            : 'text-[#C7CCD6] hover:text-[#F4F4F6]'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <CopyButton
+                    text={promptBundle[activePromptTab]}
+                    label={`Copiar prompt (${activePromptTab === 'flow' ? 'Flow' : activePromptTab === 'firefly' ? 'Firefly' : 'WanGP'})`}
+                    copiedLabel="Copiado!"
+                    variant="primary"
+                  />
+                </div>
+
+                <pre className="w-full max-h-[260px] overflow-auto rounded-xl bg-[#131519] border border-white/[0.08] p-3.5 text-[12.5px] leading-relaxed font-mono text-[#D8DCE3] whitespace-pre-wrap break-words">
+                  {promptBundle[activePromptTab]}
+                </pre>
+              </div>
+
+              {/* Importar clipe gerado direto na montagem */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={`rounded-xl border border-dashed p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors ${
+                  isDragging
+                    ? 'border-amber-400 bg-amber-500/10'
+                    : 'border-white/15 bg-[#131519]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#F4F4F6]">
+                    Importar clipe gerado para Cena {selectedScene.sceneNumber || selectedIndex + 1}
+                  </p>
+                  <p className="text-xs text-[#A8AEB8] mt-0.5 leading-relaxed">
+                    Arraste o vídeo aqui ou toque no botão. Ele entra na posição da cena na timeline e marca o status como <strong className="text-[#F4F4F6]">na montagem</strong>.
+                    {existingClipsForSelected > 0 && (
+                      <span className="text-amber-300">
+                        {' '}
+                        Já existe {existingClipsForSelected} clipe ligado a esta cena — você poderá substituir ou manter.
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <label className="min-h-[46px] px-4 rounded-xl bg-amber-500 text-[#0B0C0E] hover:bg-amber-400 text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shrink-0 transition-colors">
+                  <Upload className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{isImportingScene ? 'Importando...' : 'Importar clipe gerado'}</span>
+                  <input
+                    type="file"
+                    accept="video/*"
+                    onChange={handleFileInput}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
+          ) : (
+            <div className="bg-[#0F1115] border border-white/[0.07] rounded-2xl p-5 text-center text-sm text-[#A8AEB8]">
+              Nenhuma cena na Fila ainda. Adicione cenas na aba <strong>Fila 1 min</strong> para gerar prompts detalhados e importar clipes direto na posição certa.
+            </div>
+          )}
+
+          {/* 4) Método rápido com o coordenador Claude */}
+          <div className="bg-[#0F1115] border border-white/[0.07] rounded-2xl p-4 sm:p-5 space-y-2.5">
+            <h3 className="text-sm font-semibold text-[#F4F4F6]">
+              Método rápido com o coordenador Claude
+            </h3>
+            <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs text-[#C7CCD6]">
+              <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
+                <strong className="text-amber-400 font-mono block mb-1">1.</strong>
+                O Muse prepara cenas e prompts aqui.
+              </li>
+              <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
+                <strong className="text-amber-400 font-mono block mb-1">2.</strong>
+                Gere os clipes fora, no Flow, Firefly ou WanGP.
+              </li>
+              <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
+                <strong className="text-amber-400 font-mono block mb-1">3.</strong>
+                Baixe cada clipe gerado para o aparelho.
+              </li>
+              <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
+                <strong className="text-amber-400 font-mono block mb-1">4.</strong>
+                Importe direto na montagem pelo painel acima.
+              </li>
+              <li className="bg-[#1A1D23] border border-white/[0.06] rounded-xl p-3 leading-relaxed">
+                <strong className="text-amber-400 font-mono block mb-1">5.</strong>
+                Ajuste legendas e exporte o vídeo único no Editor.
+              </li>
+            </ol>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

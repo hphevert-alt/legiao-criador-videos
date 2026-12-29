@@ -402,11 +402,13 @@ export default function App() {
 
         {activeTab === 'editor' && (
           <EditorView
+            project={project}
             editorMeta={project.editorMeta}
             clips={clips}
             narration={narration}
             music={music}
             onUpdateMeta={updateEditorMeta}
+            onUpdateQueueScene={updateQueueTask}
             onSetClips={setClips}
             onSetNarration={setNarration}
             onSetMusic={setMusic}

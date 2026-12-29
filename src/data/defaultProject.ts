@@ -30,6 +30,12 @@ export function createDefaultEditorMetadata(): EditorMetadata {
     subtitleFontSize: 38,
     subtitleColor: '#FFFFFF',
     subtitlePosition: 'inferior',
+    generatorBalances: {
+      flow: 100,
+      firefly: 50,
+      colabHours: 4,
+    },
+    generatorsPanelOpen: true,
   };
 }
 

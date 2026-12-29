@@ -66,12 +66,20 @@ export interface QueueItem {
   createdAt: string;
 }
 
+export interface GeneratorBalances {
+  flow: number;
+  firefly: number;
+  colabHours: number;
+}
+
 export interface EditorClipMeta {
   id: string;
   name: string;
   durationSec: number;
   trimStart: number;
   trimEnd: number;
+  sceneId?: string;
+  sceneNumber?: number;
 }
 
 export interface EditorSceneRef {
@@ -102,6 +110,8 @@ export interface EditorMetadata {
   subtitleFontSize: number;
   subtitleColor: string;
   subtitlePosition: SubtitlePosition;
+  generatorBalances: GeneratorBalances;
+  generatorsPanelOpen: boolean;
 }
 
 export interface VideoProject {

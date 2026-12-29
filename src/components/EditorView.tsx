@@ -19,8 +19,16 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import { EditorMetadata, EditorSceneRef, SubtitlePosition } from '../types/project';
+import {
+  EditorMetadata,
+  EditorSceneRef,
+  GeneratorBalances,
+  QueueItem,
+  SubtitlePosition,
+  VideoProject,
+} from '../types/project';
 import { createId } from '../data/defaultProject';
+import { GeneratorsPanel } from './GeneratorsPanel';
 import {
   captureFrameAsDataUrl,
   detectBestRecorderFormat,
@@ -40,6 +48,8 @@ export interface LoadedClip {
   trimStart: number;
   trimEnd: number;
   thumbnailUrl: string;
+  sceneId?: string;
+  sceneNumber?: number;
 }
 
 export interface LoadedAudio {
@@ -49,11 +59,13 @@ export interface LoadedAudio {
 }
 
 interface EditorViewProps {
+  project: VideoProject;
   editorMeta: EditorMetadata;
   clips: LoadedClip[];
   narration: LoadedAudio | null;
   music: LoadedAudio | null;
   onUpdateMeta: (patch: Partial<EditorMetadata>) => void;
+  onUpdateQueueScene: (id: string, patch: Partial<QueueItem>) => void;
   onSetClips: (updater: (prev: LoadedClip[]) => LoadedClip[]) => void;
   onSetNarration: (audio: LoadedAudio | null) => void;
   onSetMusic: (audio: LoadedAudio | null) => void;
@@ -83,11 +95,13 @@ interface AudioGraph {
 }
 
 export function EditorView({
+  project,
   editorMeta,
   clips,
   narration,
   music,
   onUpdateMeta,
+  onUpdateQueueScene,
   onSetClips,
   onSetNarration,
   onSetMusic,
@@ -107,6 +121,11 @@ export function EditorView({
   const lastPreviewTimeRef = useRef<number>(0);
 
   const [isImporting, setIsImporting] = useState(false);
+  const [isImportingScene, setIsImportingScene] = useState(false);
+  const [pendingDuplicate, setPendingDuplicate] = useState<{
+    scene: QueueItem;
+    newClip: LoadedClip;
+  } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [dragIndex, setDragIndex] = useState<number | null>(null);
 
@@ -168,6 +187,8 @@ export function EditorView({
         durationSec: c.durationSec,
         trimStart: c.trimStart,
         trimEnd: c.trimEnd,
+        sceneId: c.sceneId,
+        sceneNumber: c.sceneNumber,
       })),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -624,6 +645,94 @@ export function EditorView({
   };
 
   // Importação de múltiplos clipes de vídeo
+  const readVideoFileAsClip = async (
+    file: File,
+    sceneMeta?: { sceneId: string; sceneNumber: number }
+  ): Promise<LoadedClip> => {
+    const url = URL.createObjectURL(file);
+    try {
+      const dur = await loadMediaDuration(url, 'video');
+      if (dur <= 0) throw new Error('Duração inválida.');
+      let thumb = '';
+      try {
+        thumb = await captureFrameAsDataUrl(url, Math.min(0.2, dur * 0.1), 144, 256, 'image/jpeg');
+      } catch {
+        thumb = '';
+      }
+      return {
+        id: createId('clip'),
+        name: file.name,
+        url,
+        durationSec: Number(dur.toFixed(2)),
+        trimStart: 0,
+        trimEnd: Number(dur.toFixed(2)),
+        thumbnailUrl: thumb,
+        sceneId: sceneMeta?.sceneId,
+        sceneNumber: sceneMeta?.sceneNumber,
+      };
+    } catch (err) {
+      URL.revokeObjectURL(url);
+      throw err;
+    }
+  };
+
+  const insertClipInSceneOrder = (prev: LoadedClip[], clip: LoadedClip): LoadedClip[] => {
+    const targetNum = clip.sceneNumber;
+    if (!targetNum) return [...prev, clip];
+    const next = [...prev];
+    const insertAt = next.findIndex((c) => c.sceneNumber !== undefined && c.sceneNumber > targetNum);
+    if (insertAt === -1) {
+      next.push(clip);
+    } else {
+      next.splice(insertAt, 0, clip);
+    }
+    return next;
+  };
+
+  const commitSceneClip = (scene: QueueItem, newClip: LoadedClip, mode: 'replace' | 'keep') => {
+    onSetClips((prev) => {
+      if (mode === 'replace') {
+        const idx = prev.findIndex((c) => c.sceneId === scene.id);
+        if (idx >= 0) {
+          const old = prev[idx];
+          const next = [...prev];
+          next[idx] = newClip;
+          if (!next.some((c) => c.url === old.url)) {
+            URL.revokeObjectURL(old.url);
+          }
+          return next;
+        }
+      }
+      return insertClipInSceneOrder(prev, newClip);
+    });
+    onUpdateQueueScene(scene.id, { status: 'na montagem' });
+    setPendingDuplicate(null);
+    onNotify(
+      mode === 'replace'
+        ? `Clipe da Cena ${scene.sceneNumber} substituído e marcado "na montagem".`
+        : `Clipe da Cena ${scene.sceneNumber} adicionado à montagem.`
+    );
+  };
+
+  const handleImportSceneClip = async (scene: QueueItem, file: File) => {
+    setIsImportingScene(true);
+    setErrorMsg(null);
+    try {
+      const sceneNum = scene.sceneNumber || project.queue.findIndex((s) => s.id === scene.id) + 1 || 1;
+      const newClip = await readVideoFileAsClip(file, { sceneId: scene.id, sceneNumber: sceneNum });
+      const alreadyExists = clips.some((c) => c.sceneId === scene.id);
+      if (alreadyExists) {
+        setPendingDuplicate({ scene, newClip });
+      } else {
+        commitSceneClip(scene, newClip, 'keep');
+      }
+    } catch {
+      setErrorMsg(`Não foi possível ler "${file.name}". Use um vídeo MP4 ou WebM válido.`);
+    } finally {
+      setIsImportingScene(false);
+    }
+  };
+
   const handleImportVideos = async (e: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -635,27 +744,9 @@ export function EditorView({
     const failedNames: string[] = [];
 
     for (const file of files) {
-      const url = URL.createObjectURL(file);
       try {
-        const dur = await loadMediaDuration(url, 'video');
-        if (dur <= 0) throw new Error('Duração inválida.');
-        let thumb = '';
-        try {
-          thumb = await captureFrameAsDataUrl(url, Math.min(0.2, dur * 0.1), 144, 256, 'image/jpeg');
-        } catch {
-          thumb = '';
-        }
-        loaded.push({
-          id: createId('clip'),
-          name: file.name,
-          url,
-          durationSec: Number(dur.toFixed(2)),
-          trimStart: 0,
-          trimEnd: Number(dur.toFixed(2)),
-          thumbnailUrl: thumb,
-        });
+        loaded.push(await readVideoFileAsClip(file));
       } catch {
-        URL.revokeObjectURL(url);
         failedNames.push(file.name);
       }
     }
@@ -1026,9 +1117,70 @@ export function EditorView({
         </p>
       </div>
 
+      {/* Painel recolhível Geradores no topo do Editor */}
+      <GeneratorsPanel
+        project={project}
+        isOpen={editorMeta.generatorsPanelOpen}
+        onToggleOpen={() =>
+          onUpdateMeta({ generatorsPanelOpen: !editorMeta.generatorsPanelOpen })
+        }
+        onUpdateBalances={(generatorBalances: GeneratorBalances) =>
+          onUpdateMeta({ generatorBalances })
+        }
+        onUpdateQueueScene={onUpdateQueueScene}
+        onImportSceneClip={handleImportSceneClip}
+        existingClipCountForScene={(sceneId) =>
+          clips.filter((c) => c.sceneId === sceneId).length
+        }
+        isImportingScene={isImportingScene}
+      />
+
+      {/* Confirmação inline para evitar duplicação acidental de clipe da mesma cena */}
+      {pendingDuplicate && (
+        <div
+          role="alert"
+          className="bg-amber-500/10 border border-amber-500/40 rounded-2xl p-4 space-y-3"
+        >
+          <p className="text-sm text-amber-100">
+            Já existe um clipe na montagem para a{' '}
+            <strong>Cena {pendingDuplicate.scene.sceneNumber}</strong> ({pendingDuplicate.scene.title}). Deseja substituir o clipe anterior ou manter ambos?
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                commitSceneClip(pendingDuplicate.scene, pendingDuplicate.newClip, 'replace')
+              }
+              className="min-h-[44px] px-4 rounded-xl bg-amber-500 text-[#0B0C0E] text-xs font-semibold hover:bg-amber-400 cursor-pointer"
+            >
+              Substituir clipe existente
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                commitSceneClip(pendingDuplicate.scene, pendingDuplicate.newClip, 'keep')
+              }
+              className="min-h-[44px] px-4 rounded-xl bg-[#1A1D23] border border-white/15 text-[#F4F4F6] text-xs font-medium hover:bg-[#232730] cursor-pointer"
+            >
+              Manter e adicionar cópia
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                URL.revokeObjectURL(pendingDuplicate.newClip.url);
+                setPendingDuplicate(null);
+              }}
+              className="min-h-[44px] px-4 rounded-xl bg-transparent border border-white/10 text-[#C7CCD6] text-xs font-medium hover:bg-white/5 cursor-pointer"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Aviso de persistência de arquivos locais */}
       <p className="text-xs leading-relaxed text-[#C7CCD6] bg-[#131519] border border-white/[0.08] rounded-2xl p-3.5">
-        <strong className="text-[#F4F4F6] font-medium">Persistência local:</strong> legendas, volumes, posição/tamanho da legenda, opção de capa e ordem/cortes ficam salvos em <code className="font-mono text-[#E5E7EB]">localStorage</code>. Por limite de segurança do navegador, ao recarregar a página será preciso reimportar os arquivos de vídeo e áudio.
+        <strong className="text-[#F4F4F6] font-medium">Persistência local:</strong> legendas, volumes, posição/tamanho da legenda, opção de capa, saldos dos geradores e ordem/cortes ficam salvos em <code className="font-mono text-[#E5E7EB]">localStorage</code>. Por limite de segurança do navegador, ao recarregar a página será preciso reimportar os arquivos de vídeo e áudio.
       </p>
 
       {/* Referência de cenas enviadas pela Fila 1 min */}
@@ -1305,7 +1457,8 @@ export function EditorView({
                         </div>
                         <div className="min-w-0 flex-1">
                           <p className="text-sm font-semibold text-[#F4F4F6] truncate">
-                            {idx + 1}. {clip.name}
+                            {idx + 1}. {clip.sceneNumber ? `[Cena ${clip.sceneNumber}] ` : ''}
+                            {clip.name}
                           </p>
                           <p className="text-xs text-[#A8AEB8] tabular-nums mt-0.5">
                             Original: {formatTimeShort(clip.durationSec)} · Útil: {formatTimeShort(usable)}

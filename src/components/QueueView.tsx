@@ -34,17 +34,17 @@ const OFFICIAL_LINKS: Array<{
 }> = [
   {
     label: 'Google Flow',
-    url: 'https://labs.google/fx/tools/flow',
+    url: 'https://flow.google.com/',
     note: 'Externo · usa créditos da sua conta Google',
   },
   {
-    label: 'WanGP (Google Colab)',
-    url: 'https://github.com/deepbeepmeep/Wan2GP',
-    note: 'Externo · código aberto / notebook Colab',
+    label: 'WanGP (Colab/PC)',
+    url: 'https://github.com/deepbeepmeep/WanGP',
+    note: 'Externo · Python/CUDA (não roda no celular)',
   },
   {
     label: 'Adobe Firefly',
-    url: 'https://firefly.adobe.com',
+    url: 'https://firefly.adobe.com/',
     note: 'Externo · usa créditos gratuitos/da conta Adobe',
   },
 ];

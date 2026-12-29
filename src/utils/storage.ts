@@ -89,6 +89,22 @@ function normalizeEditorMeta(raw: unknown): EditorMetadata {
         : base.subtitleFontSize,
     subtitleColor: typeof obj.subtitleColor === 'string' ? obj.subtitleColor : base.subtitleColor,
     subtitlePosition: obj.subtitlePosition === 'centro' ? 'centro' : 'inferior',
+    generatorBalances: {
+      flow:
+        typeof obj.generatorBalances?.flow === 'number' && Number.isFinite(obj.generatorBalances.flow)
+          ? Math.max(0, obj.generatorBalances.flow)
+          : base.generatorBalances.flow,
+      firefly:
+        typeof obj.generatorBalances?.firefly === 'number' && Number.isFinite(obj.generatorBalances.firefly)
+          ? Math.max(0, obj.generatorBalances.firefly)
+          : base.generatorBalances.firefly,
+      colabHours:
+        typeof obj.generatorBalances?.colabHours === 'number' && Number.isFinite(obj.generatorBalances.colabHours)
+          ? Math.max(0, obj.generatorBalances.colabHours)
+          : base.generatorBalances.colabHours,
+    },
+    generatorsPanelOpen:
+      typeof obj.generatorsPanelOpen === 'boolean' ? obj.generatorsPanelOpen : base.generatorsPanelOpen,
   };
 }
 
