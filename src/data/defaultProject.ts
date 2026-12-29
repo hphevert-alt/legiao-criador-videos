@@ -1,4 +1,74 @@
-import { EditorMetadata, QueueItem, VideoProject } from '../types/project';
+import { EditorMetadata, MuseCheckItem, MuseState, QueueItem, VideoProject } from '../types/project';
+
+export function getTodayDateBR(): string {
+  const now = new Date();
+  const dd = String(now.getDate()).padStart(2, '0');
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const yyyy = now.getFullYear();
+  return `${dd}/${mm}/${yyyy}`;
+}
+
+export function createDefaultMuseChecklist(): MuseCheckItem[] {
+  return [
+    {
+      id: 'muse-chk-1',
+      label: 'Saldo Flow do dia conferido (50/dia, renova 00:35) e reserva p/ próximos temas',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-2',
+      label: 'Firefly só no gratuito, sem pagar',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-3',
+      label: 'WanGP Colab como plano B se precisar',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-4',
+      label: 'Narrador único dobrou tudo',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-5',
+      label: 'Capa padrão com raios azuis aplicada',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-6',
+      label: 'Prompts detalhados revisados',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-7',
+      label: 'Notícia: recortes reais de 8s',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-8',
+      label: 'QC: áudio = vídeo e continuidade conferidos',
+      checked: false,
+    },
+    {
+      id: 'muse-chk-9',
+      label: 'Aprovação do dono antes de publicar',
+      checked: false,
+    },
+  ];
+}
+
+export function createDefaultMuseState(): MuseState {
+  return {
+    flowDaily: {
+      dailyLimit: 50,
+      usedToday: 0,
+      reserveForNext: 15,
+      lastResetDate: getTodayDateBR(),
+    },
+    autocheck: createDefaultMuseChecklist(),
+  };
+}
 
 export function createId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -224,6 +294,7 @@ export function createDefaultProject(): VideoProject {
     ],
     queue: createDefaultMinuteQueue(),
     editorMeta: createDefaultEditorMetadata(),
+    muse: createDefaultMuseState(),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -274,6 +345,7 @@ export function createEmptyProject(): VideoProject {
       ...createDefaultEditorMetadata(),
       subtitlesText: '',
     },
+    muse: createDefaultMuseState(),
     updatedAt: new Date().toISOString(),
   };
 }

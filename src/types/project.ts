@@ -13,9 +13,27 @@ export type QueueStatus =
   | 'pronto'
   | 'erro';
 
-export type AppTab = 'fichas' | 'planos' | 'checklist' | 'fila' | 'editor' | 'exportar';
+export type AppTab = 'fichas' | 'planos' | 'checklist' | 'fila' | 'editor' | 'muse' | 'exportar';
 
 export type SubtitlePosition = 'inferior' | 'centro';
+
+export interface MuseCheckItem {
+  id: string;
+  label: string;
+  checked: boolean;
+}
+
+export interface FlowDailyBudget {
+  dailyLimit: number;
+  usedToday: number;
+  reserveForNext: number;
+  lastResetDate: string;
+}
+
+export interface MuseState {
+  flowDaily: FlowDailyBudget;
+  autocheck: MuseCheckItem[];
+}
 
 export interface CharacterSheet {
   name: string;
@@ -126,5 +144,6 @@ export interface VideoProject {
   checklist: ContinuityItem[];
   queue: QueueItem[];
   editorMeta: EditorMetadata;
+  muse: MuseState;
   updatedAt: string;
 }

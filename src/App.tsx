@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckSquare, Film, ListChecks, Scissors, UserSquare2 } from 'lucide-react';
+import { CheckSquare, Film, ListChecks, Scissors, ShieldCheck, UserSquare2 } from 'lucide-react';
 import {
   AppTab,
   CharacterSheet,
   ContinuityItem,
   EditorMetadata,
+  MuseState,
   PromptLanguage,
   QueueItem,
   ScenarioSheet,
@@ -25,6 +26,7 @@ import { ChecklistView } from './components/ChecklistView';
 import { QueueView } from './components/QueueView';
 import { EditorView, LoadedAudio, LoadedClip } from './components/EditorView';
 import { ExportView } from './components/ExportView';
+import { CoordenadorMuseView } from './components/CoordenadorMuseView';
 
 const NAV_ITEMS: { id: AppTab; label: string }[] = [
   { id: 'fichas', label: 'Fichas' },
@@ -32,6 +34,7 @@ const NAV_ITEMS: { id: AppTab; label: string }[] = [
   { id: 'checklist', label: 'Checklist' },
   { id: 'fila', label: 'Fila 1 min' },
   { id: 'editor', label: 'Editor / Montagem' },
+  { id: 'muse', label: 'Coordenador Muse' },
 ];
 
 const MOBILE_TABS: { id: AppTab; label: string; Icon: typeof UserSquare2 }[] = [
@@ -40,6 +43,7 @@ const MOBILE_TABS: { id: AppTab; label: string; Icon: typeof UserSquare2 }[] = [
   { id: 'checklist', label: 'Checklist', Icon: CheckSquare },
   { id: 'fila', label: 'Fila 1m', Icon: ListChecks },
   { id: 'editor', label: 'Editor', Icon: Scissors },
+  { id: 'muse', label: 'Coordenador Muse', Icon: ShieldCheck },
 ];
 
 export default function App() {
@@ -416,6 +420,15 @@ export default function App() {
           />
         )}
 
+        {activeTab === 'muse' && (
+          <CoordenadorMuseView
+            muse={project.muse}
+            queue={project.queue}
+            onUpdateMuse={(muse: MuseState) => updateProject({ muse })}
+            onNotify={showToast}
+          />
+        )}
+
         {activeTab === 'exportar' && (
           <ExportView
             project={project}
@@ -449,7 +462,7 @@ export default function App() {
         aria-label="Navegação inferior"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0B0C0E]/95 backdrop-blur-md border-t border-white/[0.08] pb-safe"
       >
-        <div className="grid grid-cols-5 h-[60px]">
+        <div className="flex items-center justify-start sm:justify-around overflow-x-auto h-[60px] px-1">
           {MOBILE_TABS.map(({ id, label, Icon }) => {
             const active = activeTab === id;
             return (
@@ -457,12 +470,12 @@ export default function App() {
                 key={id}
                 type="button"
                 onClick={() => navigate(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] transition-colors cursor-pointer ${
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[48px] min-w-[60px] px-2.5 shrink-0 transition-colors cursor-pointer ${
                   active ? 'text-amber-400' : 'text-[#8D95A5] active:text-[#F4F4F6]'
                 }`}
               >
                 <Icon className="w-5 h-5 shrink-0" aria-hidden="true" />
-                <span className="text-[11px] font-medium leading-tight whitespace-nowrap">
+                <span className="text-[10.5px] font-medium leading-tight whitespace-nowrap">
                   {label}
                 </span>
               </button>

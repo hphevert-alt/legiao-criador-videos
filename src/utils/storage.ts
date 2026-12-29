@@ -1,5 +1,16 @@
-import { createDefaultEditorMetadata, createDefaultProject } from '../data/defaultProject';
-import { EditorMetadata, QueueItem, QueueStatus, QueueTool, VideoProject } from '../types/project';
+import {
+  createDefaultEditorMetadata,
+  createDefaultMuseState,
+  createDefaultProject,
+} from '../data/defaultProject';
+import {
+  EditorMetadata,
+  MuseState,
+  QueueItem,
+  QueueStatus,
+  QueueTool,
+  VideoProject,
+} from '../types/project';
 
 const STORAGE_KEY = 'legiao_criador_videos_v1';
 
@@ -108,6 +119,42 @@ function normalizeEditorMeta(raw: unknown): EditorMetadata {
   };
 }
 
+function normalizeMuseState(raw: unknown): MuseState {
+  const base = createDefaultMuseState();
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Partial<MuseState>;
+  const fd = obj.flowDaily;
+  return {
+    flowDaily: {
+      dailyLimit:
+        typeof fd?.dailyLimit === 'number' && Number.isFinite(fd.dailyLimit)
+          ? Math.max(0, fd.dailyLimit)
+          : base.flowDaily.dailyLimit,
+      usedToday:
+        typeof fd?.usedToday === 'number' && Number.isFinite(fd.usedToday)
+          ? Math.max(0, fd.usedToday)
+          : base.flowDaily.usedToday,
+      reserveForNext:
+        typeof fd?.reserveForNext === 'number' && Number.isFinite(fd.reserveForNext)
+          ? Math.max(0, fd.reserveForNext)
+          : base.flowDaily.reserveForNext,
+      lastResetDate:
+        typeof fd?.lastResetDate === 'string' && fd.lastResetDate.trim()
+          ? fd.lastResetDate
+          : base.flowDaily.lastResetDate,
+    },
+    autocheck: Array.isArray(obj.autocheck)
+      ? obj.autocheck
+          .filter((it) => it && typeof it === 'object' && typeof it.label === 'string')
+          .map((it, idx) => ({
+            id: typeof it.id === 'string' ? it.id : `muse-chk-${idx + 1}`,
+            label: it.label,
+            checked: Boolean(it.checked),
+          }))
+      : base.autocheck,
+  };
+}
+
 export function loadProject(): VideoProject {
   if (typeof window === 'undefined') {
     return createDefaultProject();
@@ -152,6 +199,7 @@ export function loadProject(): VideoProject {
       checklist: Array.isArray(parsed.checklist) ? parsed.checklist : fallback.checklist,
       queue: normalizeQueue(parsed.queue, fallback.queue),
       editorMeta: normalizeEditorMeta(parsed.editorMeta),
+      muse: normalizeMuseState(parsed.muse),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
     };
   } catch {
