@@ -1,8 +1,139 @@
-import { VideoProject } from '../types/project';
+import { EditorMetadata, QueueItem, VideoProject } from '../types/project';
 
 export function createId(prefix: string): string {
   const rand = Math.random().toString(36).slice(2, 8);
   return `${prefix}-${Date.now().toString(36)}-${rand}`;
+}
+
+export function createDefaultEditorMetadata(): EditorMetadata {
+  return {
+    clipsMeta: [],
+    sceneRefs: [],
+    includeCover1s: true,
+    narrationVolume: 1,
+    narrationMuted: false,
+    narrationName: '',
+    narrationDuration: 0,
+    musicVolume: 0.25,
+    musicMuted: false,
+    musicLoop: true,
+    musicName: '',
+    musicDuration: 0,
+    clipsAudioVolume: 0.35,
+    clipsAudioMuted: true,
+    subtitlesText: [
+      '00:00-00:07 Às vezes o tempo não quebra. Só cansa de correr.',
+      '00:07-00:15 Cada engrenagem guarda uma história silenciosa.',
+      '00:15-00:23 Lá fora a chuva limpa o que passou.',
+      '00:23-00:31 Aqui dentro, cada ajuste devolve o ritmo.',
+    ].join('\n'),
+    subtitleFontSize: 38,
+    subtitleColor: '#FFFFFF',
+    subtitlePosition: 'inferior',
+  };
+}
+
+export function createDefaultMinuteQueue(
+  characterName = 'Helena Duarte',
+  scenarioHint = 'oficina antiga de relógios sob chuva noturna, luz âmbar da esquerda'
+): QueueItem[] {
+  const now = new Date().toISOString();
+  const baseScenes: Array<{
+    title: string;
+    durationSec: number;
+    description: string;
+    tool: QueueItem['tool'];
+    credits: number;
+    status: QueueItem['status'];
+    notes: string;
+  }> = [
+    {
+      title: 'Abertura na chuva',
+      durationSec: 7.5,
+      description: 'Plano geral da vitrine molhada pela chuva com luz quente vindo da bancada interna.',
+      tool: 'Google Flow',
+      credits: 15,
+      status: 'aprovada',
+      notes: 'Usar como gancho visual inicial (9:16).',
+    },
+    {
+      title: 'Entrada da personagem',
+      durationSec: 7.5,
+      description: `${characterName} ajusta os óculos e aproxima a luminária âmbar sobre o relógio de bolso.`,
+      tool: 'Google Flow',
+      credits: 15,
+      status: 'baixada',
+      notes: 'Salvar primeiro frame para capa 9:16.',
+    },
+    {
+      title: 'Detalhe da pinça',
+      durationSec: 7.5,
+      description: 'Close-up das mãos segurando a pinça de latão para posicionar uma engrenagem dourada.',
+      tool: 'WanGP no Google Colab',
+      credits: 0,
+      status: 'pendente',
+      notes: 'Rodar no Colab com seed fixa para manter a mão estável.',
+    },
+    {
+      title: 'O relógio volta a girar',
+      durationSec: 7.5,
+      description: 'Giro suave da coroa; engrenagens douradas retomam o movimento cadenciado.',
+      tool: 'Adobe Firefly',
+      credits: 10,
+      status: 'pendente',
+      notes: 'Usar último frame da cena 3 como imagem inicial.',
+    },
+    {
+      title: 'Reação serena',
+      durationSec: 7.5,
+      description: `${characterName} observa o mecanismo com sorriso discreto enquanto a chuva escorre no vidro.`,
+      tool: 'Google Flow',
+      credits: 15,
+      status: 'pendente',
+      notes: 'Manter avental verde-oliva e luz âmbar lateral.',
+    },
+    {
+      title: 'Café e pausa',
+      durationSec: 7.5,
+      description: 'Mãos segurando a xícara de cerâmica branca com vapor leve em primeiro plano.',
+      tool: 'WanGP no Google Colab',
+      credits: 0,
+      status: 'pendente',
+      notes: 'Movimento de câmera bem lento para economizar passos.',
+    },
+    {
+      title: 'Olhar pela janela',
+      durationSec: 7.5,
+      description: 'Plano médio de perfil olhando a rua azulada pela janela com reflexos quentes no vidro.',
+      tool: 'Adobe Firefly',
+      credits: 10,
+      status: 'pendente',
+      notes: 'Contraste quente/frio fiel à paleta do cenário.',
+    },
+    {
+      title: 'Encerramento suave',
+      durationSec: 7.5,
+      description: 'Relógio funcionando na bancada com foco raso e fade out lento para preto.',
+      tool: 'Google Flow',
+      credits: 15,
+      status: 'pendente',
+      notes: 'Deixar últimos 0,5s livres para transição final.',
+    },
+  ];
+
+  return baseScenes.map((scene, idx) => ({
+    id: `scene-${idx + 1}`,
+    sceneNumber: idx + 1,
+    durationSec: scene.durationSec,
+    title: scene.title,
+    description: scene.description,
+    prompt: `[Cena ${idx + 1}/8 · ${scene.durationSec}s · 9:16] Cinema realista 35mm em ${scenarioHint}. Personagem: ${characterName}. ${scene.description} Manter rosto, roupa, luz âmbar da esquerda e paleta consistentes.`,
+    tool: scene.tool,
+    credits: scene.credits,
+    status: scene.status,
+    notes: scene.notes,
+    createdAt: now,
+  }));
 }
 
 export function createDefaultProject(): VideoProject {
@@ -85,38 +216,8 @@ export function createDefaultProject(): VideoProject {
       { id: 'chk-9', label: 'Som ambiente contínuo nas trocas de plano', category: 'Áudio', checked: false },
       { id: 'chk-10', label: 'Transição de saída combina com a entrada do plano seguinte', category: 'Técnico', checked: false },
     ],
-    queue: [
-      {
-        id: 'task-1',
-        shotId: 'shot-1',
-        title: 'Plano 1 · Abertura na bancada (6s)',
-        tool: 'Google Flow',
-        credits: 20,
-        status: 'pronto',
-        notes: 'Aprovado na segunda tentativa; manter luz da esquerda.',
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'task-2',
-        shotId: 'shot-2',
-        title: 'Plano 2 · Detalhe do mecanismo (5s)',
-        tool: 'WanGP Colab',
-        credits: 15,
-        status: 'gerando',
-        notes: 'Rodando no notebook Colab com guia de movimento baixo.',
-        createdAt: new Date().toISOString(),
-      },
-      {
-        id: 'task-3',
-        shotId: 'shot-3',
-        title: 'Plano 3 · Olhar para a janela (7s)',
-        tool: 'Google Flow',
-        credits: 25,
-        status: 'pendente',
-        notes: 'Usar frame final do Plano 1 como referência visual.',
-        createdAt: new Date().toISOString(),
-      },
-    ],
+    queue: createDefaultMinuteQueue(),
+    editorMeta: createDefaultEditorMetadata(),
     updatedAt: new Date().toISOString(),
   };
 }
@@ -163,6 +264,10 @@ export function createEmptyProject(): VideoProject {
       { id: createId('chk'), label: 'Voz e áudio ambiente coerentes', category: 'Áudio', checked: false },
     ],
     queue: [],
+    editorMeta: {
+      ...createDefaultEditorMetadata(),
+      subtitlesText: '',
+    },
     updatedAt: new Date().toISOString(),
   };
 }

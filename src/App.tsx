@@ -1,37 +1,45 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckSquare, Download, Film, ListChecks, UserSquare2 } from 'lucide-react';
+import { CheckSquare, Film, ListChecks, Scissors, UserSquare2 } from 'lucide-react';
 import {
   AppTab,
   CharacterSheet,
   ContinuityItem,
+  EditorMetadata,
   PromptLanguage,
   QueueItem,
-  QueueStatus,
   ScenarioSheet,
   VideoProject,
   VideoShot,
 } from './types/project';
-import { createDefaultProject, createEmptyProject, createId } from './data/defaultProject';
+import {
+  createDefaultMinuteQueue,
+  createDefaultProject,
+  createEmptyProject,
+  createId,
+} from './data/defaultProject';
 import { loadProject, saveProject } from './utils/storage';
+import { buildFlowPrompt } from './utils/promptGenerator';
 import { CharacterScenarioView } from './components/CharacterScenarioView';
 import { ShotsView } from './components/ShotsView';
 import { ChecklistView } from './components/ChecklistView';
 import { QueueView } from './components/QueueView';
+import { EditorView, LoadedAudio, LoadedClip } from './components/EditorView';
 import { ExportView } from './components/ExportView';
 
 const NAV_ITEMS: { id: AppTab; label: string }[] = [
   { id: 'fichas', label: 'Fichas' },
   { id: 'planos', label: 'Planos' },
   { id: 'checklist', label: 'Checklist' },
-  { id: 'fila', label: 'Fila' },
+  { id: 'fila', label: 'Fila 1 min' },
+  { id: 'editor', label: 'Editor / Montagem' },
 ];
 
 const MOBILE_TABS: { id: AppTab; label: string; Icon: typeof UserSquare2 }[] = [
   { id: 'fichas', label: 'Fichas', Icon: UserSquare2 },
   { id: 'planos', label: 'Planos', Icon: Film },
   { id: 'checklist', label: 'Checklist', Icon: CheckSquare },
-  { id: 'fila', label: 'Fila', Icon: ListChecks },
-  { id: 'exportar', label: 'Exportar', Icon: Download },
+  { id: 'fila', label: 'Fila 1m', Icon: ListChecks },
+  { id: 'editor', label: 'Editor', Icon: Scissors },
 ];
 
 export default function App() {
@@ -39,11 +47,16 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('fichas');
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
 
+  // Estado em memória dos arquivos importados no Editor (mantido ao trocar de aba)
+  const [clips, setClips] = useState<LoadedClip[]>([]);
+  const [narration, setNarration] = useState<LoadedAudio | null>(null);
+  const [music, setMusic] = useState<LoadedAudio | null>(null);
+
   const showToast = useCallback((message: string) => {
     setFeedbackMessage(message);
     window.setTimeout(() => {
       setFeedbackMessage((current) => (current === message ? null : current));
-    }, 2400);
+    }, 2800);
   }, []);
 
   // Salva automaticamente em localStorage sempre que o projeto mudar
@@ -73,6 +86,13 @@ export default function App() {
       scenario: { ...prev.scenario, ...patch },
     }));
   };
+
+  const updateEditorMeta = useCallback((patch: Partial<EditorMetadata>) => {
+    setProject((prev) => ({
+      ...prev,
+      editorMeta: { ...prev.editorMeta, ...patch },
+    }));
+  }, []);
 
   const addShot = () => {
     setProject((prev) => {
@@ -137,18 +157,25 @@ export default function App() {
   };
 
   const sendShotToQueue = (shot: VideoShot, index: number) => {
-    const newTask: QueueItem = {
-      id: createId('task'),
-      shotId: shot.id,
-      title: `Plano ${index + 1} · ${shot.title || 'Sem título'} (${shot.durationSec}s)`,
-      tool: 'Google Flow',
-      credits: 20,
-      status: 'pendente',
-      notes: shot.camera ? `Câmera: ${shot.camera.slice(0, 90)}` : '',
-      createdAt: new Date().toISOString(),
-    };
-    setProject((prev) => ({ ...prev, queue: [newTask, ...prev.queue] }));
-    showToast(`Plano ${index + 1} adicionado à fila.`);
+    setProject((prev) => {
+      const nextNum = prev.queue.length + 1;
+      const newTask: QueueItem = {
+        id: createId('task'),
+        shotId: shot.id,
+        sceneNumber: nextNum,
+        durationSec: shot.durationSec || 6,
+        title: shot.title || `Plano ${index + 1}`,
+        description: shot.action || '',
+        prompt: buildFlowPrompt(prev, shot, index, prev.promptLanguage),
+        tool: 'Google Flow',
+        credits: 15,
+        status: 'pendente',
+        notes: shot.camera ? `Câmera: ${shot.camera.slice(0, 90)}` : '',
+        createdAt: new Date().toISOString(),
+      };
+      return { ...prev, queue: [...prev.queue, newTask] };
+    });
+    showToast(`Plano ${index + 1} enviado para a Fila 1 min.`);
   };
 
   const toggleChecklistItem = (id: string) => {
@@ -194,32 +221,67 @@ export default function App() {
   const addQueueTask = (task: Omit<QueueItem, 'id' | 'createdAt'>) => {
     const created: QueueItem = {
       ...task,
-      id: createId('task'),
+      id: createId('scene'),
       createdAt: new Date().toISOString(),
     };
-    setProject((prev) => ({ ...prev, queue: [created, ...prev.queue] }));
-    showToast('Tarefa adicionada à fila.');
+    setProject((prev) => ({ ...prev, queue: [...prev.queue, created] }));
+    showToast('Cena adicionada à fila.');
   };
 
-  const updateTaskStatus = (id: string, status: QueueStatus) => {
+  const updateQueueTask = (id: string, patch: Partial<QueueItem>) => {
     setProject((prev) => ({
       ...prev,
-      queue: prev.queue.map((item) => (item.id === id ? { ...item, status } : item)),
-    }));
-  };
-
-  const updateTaskCredits = (id: string, credits: number) => {
-    setProject((prev) => ({
-      ...prev,
-      queue: prev.queue.map((item) => (item.id === id ? { ...item, credits } : item)),
+      queue: prev.queue.map((item) => (item.id === id ? { ...item, ...patch } : item)),
     }));
   };
 
   const removeQueueTask = (id: string) => {
     setProject((prev) => ({
       ...prev,
-      queue: prev.queue.filter((item) => item.id !== id),
+      queue: prev.queue
+        .filter((item) => item.id !== id)
+        .map((item, idx) => ({ ...item, sceneNumber: idx + 1 })),
     }));
+  };
+
+  const handleGenerateMinuteQueue = () => {
+    setProject((prev) => ({
+      ...prev,
+      queue: createDefaultMinuteQueue(
+        prev.character.name || 'Personagem Principal',
+        prev.scenario.location
+          ? `${prev.scenario.location.slice(0, 90)}`
+          : 'cenário definido nas fichas'
+      ),
+    }));
+    showToast('8 cenas (60s) geradas na fila.');
+  };
+
+  const handleSendApprovedToEditor = (scenes: QueueItem[]) => {
+    if (scenes.length === 0) {
+      showToast('Marque ao menos uma cena como Aprovada ou Baixada.');
+      return;
+    }
+    const refs = scenes.map((s, idx) => ({
+      id: s.id,
+      sceneNumber: s.sceneNumber || idx + 1,
+      title: s.title,
+      durationSec: s.durationSec,
+      tool: s.tool,
+      status: s.status,
+    }));
+    setProject((prev) => ({
+      ...prev,
+      editorMeta: {
+        ...prev.editorMeta,
+        sceneRefs: refs,
+      },
+      queue: prev.queue.map((q) =>
+        scenes.some((s) => s.id === q.id) ? { ...q, status: 'na montagem' } : q
+      ),
+    }));
+    navigate('editor');
+    showToast('Cenas enviadas! Importe os arquivos baixados na ordem exibida.');
   };
 
   const handleRestoreExample = () => {
@@ -236,7 +298,7 @@ export default function App() {
     <div className="min-h-screen bg-[#0B0C0E] text-[#F4F4F6] flex flex-col">
       {/* Top Bar Contract: 3 zonas em linha única */}
       <header className="sticky top-0 z-30 h-[52px] md:h-[60px] bg-[#0B0C0E]/92 backdrop-blur-md border-b border-white/[0.08]">
-        <div className="max-w-6xl mx-auto h-full px-4 md:px-8 flex items-center justify-between gap-8">
+        <div className="max-w-6xl mx-auto h-full px-4 md:px-8 flex items-center justify-between gap-4 md:gap-8">
           {/* Zona 1: Wordmark */}
           <button
             type="button"
@@ -247,7 +309,7 @@ export default function App() {
           </button>
 
           {/* Zona 2: Links de navegação (desktop) */}
-          <nav className="hidden md:flex items-center gap-6" aria-label="Navegação principal">
+          <nav className="hidden md:flex items-center gap-5 lg:gap-6" aria-label="Navegação principal">
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -327,11 +389,28 @@ export default function App() {
             creditBalance={project.creditBalance}
             queue={project.queue}
             shots={project.shots}
+            characterName={project.character.name}
+            scenarioHint={project.scenario.location}
             onUpdateBalance={(creditBalance) => updateProject({ creditBalance })}
             onAddTask={addQueueTask}
-            onUpdateTaskStatus={updateTaskStatus}
-            onUpdateTaskCredits={updateTaskCredits}
+            onUpdateTask={updateQueueTask}
             onRemoveTask={removeQueueTask}
+            onGenerateMinuteQueue={handleGenerateMinuteQueue}
+            onSendApprovedToEditor={handleSendApprovedToEditor}
+          />
+        )}
+
+        {activeTab === 'editor' && (
+          <EditorView
+            editorMeta={project.editorMeta}
+            clips={clips}
+            narration={narration}
+            music={music}
+            onUpdateMeta={updateEditorMeta}
+            onSetClips={setClips}
+            onSetNarration={setNarration}
+            onSetMusic={setMusic}
+            onNotify={showToast}
           />
         )}
 
@@ -348,7 +427,7 @@ export default function App() {
       <footer className="hidden md:block border-t border-white/[0.06] py-6">
         <div className="max-w-6xl mx-auto px-8 flex items-center justify-between gap-4 text-xs text-[#8D95A5]">
           <p>Legião Criador de Vídeos · Dados salvos localmente neste navegador</p>
-          <p>Geração pesada externa (Google Flow / WanGP no Colab) · Sem login e sem API key</p>
+          <p>Geração externa (Flow / WanGP Colab / Firefly) · Montagem local gratuita e sem API key</p>
         </div>
       </footer>
 
@@ -357,7 +436,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-[76px] md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#1E222A] border border-white/15 text-sm font-medium text-[#F4F4F6] shadow-lg whitespace-nowrap"
+          className="fixed bottom-[76px] md:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-[#1E222A] border border-white/15 text-sm font-medium text-[#F4F4F6] shadow-lg max-w-[92vw] text-center"
         >
           {feedbackMessage}
         </div>

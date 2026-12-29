@@ -167,10 +167,6 @@ export function formatFullExport(project: VideoProject, format: 'txt' | 'md'): s
   const totalSeconds = project.shots.reduce((sum, s) => sum + clampShotDuration(s.durationSec), 0);
   const completedChecks = project.checklist.filter((c) => c.checked).length;
   const totalCredits = project.queue.reduce((sum, q) => sum + Math.max(0, Number(q.credits) || 0), 0);
-  const usedCredits = project.queue
-    .filter((q) => q.status === 'pronto' || q.status === 'gerando')
-    .reduce((sum, q) => sum + Math.max(0, Number(q.credits) || 0), 0);
-  const remainingBalance = project.creditBalance - usedCredits;
 
   const h1 = (t: string) => (isMd ? `# ${t}` : t.toUpperCase());
   const h2 = (t: string) => (isMd ? `\n## ${t}` : `\n=== ${t.toUpperCase()} ===`);
@@ -218,21 +214,39 @@ export function formatFullExport(project: VideoProject, format: 'txt' | 'md'): s
     lines.push(`- [${item.checked ? 'x' : ' '}] (${item.category}) ${item.label}`);
   });
 
-  lines.push(h2('Fila de Créditos e Tarefas'));
+  lines.push(h2('Fila de cenas — vídeo de 1 minuto'));
+  const totalQueueDuration = project.queue.reduce((sum, q) => sum + (Number(q.durationSec) || 0), 0);
+  const discountedCredits = project.queue
+    .filter((q) => q.status !== 'pendente' && q.status !== 'erro')
+    .reduce((sum, q) => sum + Math.max(0, Number(q.credits) || 0), 0);
+  const remainingBalance = project.creditBalance - discountedCredits;
+  lines.push(bullet('Duração total das cenas', `${totalQueueDuration.toFixed(1).replace('.', ',')}s (meta: ~60s)`));
   lines.push(bullet('Saldo inicial definido', `${project.creditBalance} créditos`));
-  lines.push(bullet('Total estimado na fila', `${totalCredits} créditos`));
-  lines.push(bullet('Créditos usados (gerando/pronto)', `${usedCredits} créditos`));
+  lines.push(bullet('Total planejado na fila', `${totalCredits} créditos`));
+  lines.push(bullet('Créditos descontados (gerando/aprovada/baixada/montagem)', `${discountedCredits} créditos`));
   lines.push(bullet('Saldo restante estimado', `${remainingBalance} créditos`));
   if (project.queue.length === 0) {
-    lines.push('- Nenhum item na fila.');
+    lines.push('- Nenhuma cena na fila.');
   } else {
     project.queue.forEach((task, i) => {
       lines.push(
-        `- ${i + 1}. [${task.status.toUpperCase()}] ${task.title} | Ferramenta: ${task.tool} | Custo: ${task.credits} créditos${
-          task.notes ? ` | Obs: ${task.notes}` : ''
-        }`
+        `- Cena ${task.sceneNumber || i + 1} (${task.durationSec}s) [${task.status.toUpperCase()}] ${task.title} | Ferramenta: ${task.tool} | Custo: ${task.credits} créditos${
+          task.description ? ` | Descrição: ${task.description}` : ''
+        }${task.notes ? ` | Obs: ${task.notes}` : ''}`
       );
+      if (task.prompt) {
+        lines.push(`  Prompt: ${task.prompt}`);
+      }
     });
+  }
+
+  lines.push(h2('Editor / Montagem (metadados salvos)'));
+  lines.push(bullet('Capa 1s na abertura', project.editorMeta.includeCover1s ? 'Sim' : 'Não'));
+  lines.push(bullet('Narração', `${Math.round(project.editorMeta.narrationVolume * 100)}%${project.editorMeta.narrationMuted ? ' (mutada)' : ''}`));
+  lines.push(bullet('Música', `${Math.round(project.editorMeta.musicVolume * 100)}%${project.editorMeta.musicMuted ? ' (mutada)' : ''}${project.editorMeta.musicLoop ? ' · repetir até o fim' : ''}`));
+  lines.push(bullet('Legendas', `${project.editorMeta.subtitlePosition}, ${project.editorMeta.subtitleFontSize}px, cor ${project.editorMeta.subtitleColor}`));
+  if (project.editorMeta.subtitlesText.trim()) {
+    lines.push(isMd ? '\n```text\n' + project.editorMeta.subtitlesText.trim() + '\n```' : project.editorMeta.subtitlesText.trim());
   }
 
   return lines.join('\n');

@@ -2,11 +2,20 @@ export type AspectRatio = '9:16' | '16:9' | '1:1';
 
 export type PromptLanguage = 'pt' | 'en';
 
-export type QueueTool = 'Google Flow' | 'WanGP Colab' | 'Outra';
+export type QueueTool = 'Google Flow' | 'WanGP no Google Colab' | 'Adobe Firefly' | 'WanGP Colab' | 'Outra';
 
-export type QueueStatus = 'pendente' | 'gerando' | 'pronto' | 'erro';
+export type QueueStatus =
+  | 'pendente'
+  | 'gerando'
+  | 'aprovada'
+  | 'baixada'
+  | 'na montagem'
+  | 'pronto'
+  | 'erro';
 
-export type AppTab = 'fichas' | 'planos' | 'checklist' | 'fila' | 'exportar';
+export type AppTab = 'fichas' | 'planos' | 'checklist' | 'fila' | 'editor' | 'exportar';
+
+export type SubtitlePosition = 'inferior' | 'centro';
 
 export interface CharacterSheet {
   name: string;
@@ -45,12 +54,54 @@ export interface ContinuityItem {
 export interface QueueItem {
   id: string;
   shotId?: string;
+  sceneNumber: number;
+  durationSec: number;
   title: string;
+  description: string;
+  prompt: string;
   tool: QueueTool;
   credits: number;
   status: QueueStatus;
   notes: string;
   createdAt: string;
+}
+
+export interface EditorClipMeta {
+  id: string;
+  name: string;
+  durationSec: number;
+  trimStart: number;
+  trimEnd: number;
+}
+
+export interface EditorSceneRef {
+  id: string;
+  sceneNumber: number;
+  title: string;
+  durationSec: number;
+  tool: string;
+  status: string;
+}
+
+export interface EditorMetadata {
+  clipsMeta: EditorClipMeta[];
+  sceneRefs: EditorSceneRef[];
+  includeCover1s: boolean;
+  narrationVolume: number;
+  narrationMuted: boolean;
+  narrationName: string;
+  narrationDuration: number;
+  musicVolume: number;
+  musicMuted: boolean;
+  musicLoop: boolean;
+  musicName: string;
+  musicDuration: number;
+  clipsAudioVolume: number;
+  clipsAudioMuted: boolean;
+  subtitlesText: string;
+  subtitleFontSize: number;
+  subtitleColor: string;
+  subtitlePosition: SubtitlePosition;
 }
 
 export interface VideoProject {
@@ -64,5 +115,6 @@ export interface VideoProject {
   shots: VideoShot[];
   checklist: ContinuityItem[];
   queue: QueueItem[];
+  editorMeta: EditorMetadata;
   updatedAt: string;
 }

@@ -1,7 +1,96 @@
-import { createDefaultProject } from '../data/defaultProject';
-import { VideoProject } from '../types/project';
+import { createDefaultEditorMetadata, createDefaultProject } from '../data/defaultProject';
+import { EditorMetadata, QueueItem, QueueStatus, QueueTool, VideoProject } from '../types/project';
 
 const STORAGE_KEY = 'legiao_criador_videos_v1';
+
+function normalizeTool(value: unknown): QueueTool {
+  if (value === 'Google Flow') return 'Google Flow';
+  if (value === 'Adobe Firefly') return 'Adobe Firefly';
+  if (value === 'WanGP no Google Colab' || value === 'WanGP Colab') return 'WanGP no Google Colab';
+  return 'Google Flow';
+}
+
+function normalizeStatus(value: unknown): QueueStatus {
+  const allowed: QueueStatus[] = ['pendente', 'gerando', 'aprovada', 'baixada', 'na montagem'];
+  if (typeof value === 'string' && allowed.includes(value as QueueStatus)) {
+    return value as QueueStatus;
+  }
+  if (value === 'pronto') return 'aprovada';
+  if (value === 'erro') return 'pendente';
+  return 'pendente';
+}
+
+function normalizeQueue(rawQueue: unknown, fallback: QueueItem[]): QueueItem[] {
+  if (!Array.isArray(rawQueue)) return fallback;
+  return rawQueue.map((item, idx) => {
+    const obj = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    return {
+      id: typeof obj.id === 'string' ? obj.id : `scene-${idx + 1}`,
+      shotId: typeof obj.shotId === 'string' ? obj.shotId : undefined,
+      sceneNumber:
+        typeof obj.sceneNumber === 'number' && Number.isFinite(obj.sceneNumber)
+          ? obj.sceneNumber
+          : idx + 1,
+      durationSec:
+        typeof obj.durationSec === 'number' && Number.isFinite(obj.durationSec) && obj.durationSec > 0
+          ? obj.durationSec
+          : 7.5,
+      title: typeof obj.title === 'string' ? obj.title : `Cena ${idx + 1}`,
+      description: typeof obj.description === 'string' ? obj.description : '',
+      prompt: typeof obj.prompt === 'string' ? obj.prompt : '',
+      tool: normalizeTool(obj.tool),
+      credits: typeof obj.credits === 'number' && Number.isFinite(obj.credits) ? Math.max(0, obj.credits) : 0,
+      status: normalizeStatus(obj.status),
+      notes: typeof obj.notes === 'string' ? obj.notes : '',
+      createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : new Date().toISOString(),
+    };
+  });
+}
+
+function normalizeEditorMeta(raw: unknown): EditorMetadata {
+  const base = createDefaultEditorMetadata();
+  if (!raw || typeof raw !== 'object') return base;
+  const obj = raw as Partial<EditorMetadata>;
+  return {
+    clipsMeta: Array.isArray(obj.clipsMeta) ? obj.clipsMeta : [],
+    sceneRefs: Array.isArray(obj.sceneRefs) ? obj.sceneRefs : [],
+    includeCover1s: typeof obj.includeCover1s === 'boolean' ? obj.includeCover1s : base.includeCover1s,
+    narrationVolume:
+      typeof obj.narrationVolume === 'number' && Number.isFinite(obj.narrationVolume)
+        ? Math.min(1, Math.max(0, obj.narrationVolume))
+        : base.narrationVolume,
+    narrationMuted: typeof obj.narrationMuted === 'boolean' ? obj.narrationMuted : base.narrationMuted,
+    narrationName: typeof obj.narrationName === 'string' ? obj.narrationName : '',
+    narrationDuration:
+      typeof obj.narrationDuration === 'number' && Number.isFinite(obj.narrationDuration)
+        ? obj.narrationDuration
+        : 0,
+    musicVolume:
+      typeof obj.musicVolume === 'number' && Number.isFinite(obj.musicVolume)
+        ? Math.min(1, Math.max(0, obj.musicVolume))
+        : base.musicVolume,
+    musicMuted: typeof obj.musicMuted === 'boolean' ? obj.musicMuted : base.musicMuted,
+    musicLoop: typeof obj.musicLoop === 'boolean' ? obj.musicLoop : base.musicLoop,
+    musicName: typeof obj.musicName === 'string' ? obj.musicName : '',
+    musicDuration:
+      typeof obj.musicDuration === 'number' && Number.isFinite(obj.musicDuration)
+        ? obj.musicDuration
+        : 0,
+    clipsAudioVolume:
+      typeof obj.clipsAudioVolume === 'number' && Number.isFinite(obj.clipsAudioVolume)
+        ? Math.min(1, Math.max(0, obj.clipsAudioVolume))
+        : base.clipsAudioVolume,
+    clipsAudioMuted:
+      typeof obj.clipsAudioMuted === 'boolean' ? obj.clipsAudioMuted : base.clipsAudioMuted,
+    subtitlesText: typeof obj.subtitlesText === 'string' ? obj.subtitlesText : base.subtitlesText,
+    subtitleFontSize:
+      typeof obj.subtitleFontSize === 'number' && Number.isFinite(obj.subtitleFontSize)
+        ? Math.min(72, Math.max(20, obj.subtitleFontSize))
+        : base.subtitleFontSize,
+    subtitleColor: typeof obj.subtitleColor === 'string' ? obj.subtitleColor : base.subtitleColor,
+    subtitlePosition: obj.subtitlePosition === 'centro' ? 'centro' : 'inferior',
+  };
+}
 
 export function loadProject(): VideoProject {
   if (typeof window === 'undefined') {
@@ -45,7 +134,8 @@ export function loadProject(): VideoProject {
       },
       shots: Array.isArray(parsed.shots) ? parsed.shots : fallback.shots,
       checklist: Array.isArray(parsed.checklist) ? parsed.checklist : fallback.checklist,
-      queue: Array.isArray(parsed.queue) ? parsed.queue : fallback.queue,
+      queue: normalizeQueue(parsed.queue, fallback.queue),
+      editorMeta: normalizeEditorMeta(parsed.editorMeta),
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date().toISOString(),
     };
   } catch {
