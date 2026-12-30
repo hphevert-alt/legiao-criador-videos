@@ -6,6 +6,7 @@ export const OFFICIAL_GENERATOR_URLS = {
   loreMotion: 'https://loremotion.com/generate',
   wangpRepo: 'https://github.com/deepbeepmeep/WanGP',
   colab: 'https://colab.research.google.com/',
+  opusClip: 'https://www.opus.pro/pt-br',
 } as const;
 
 export interface ScenePromptBundle {

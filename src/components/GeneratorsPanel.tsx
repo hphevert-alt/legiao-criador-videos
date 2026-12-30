@@ -172,8 +172,8 @@ export function GeneratorsPanel({
             <span>Geradores externos e prompts por cena</span>
           </h2>
           <p className="text-xs text-[#A8AEB8] mt-0.5 tabular-nums">
-            Flow · LoreMotion · Firefly · WanGP (Colab/PC) · {queue.length} {queue.length === 1 ? 'cena' : 'cenas'} ·{' '}
-            {statusCounts['na montagem']} na montagem
+            Flow · LoreMotion · Firefly · WanGP (Colab/PC) · Apoio: OpusClip · {queue.length}{' '}
+            {queue.length === 1 ? 'cena' : 'cenas'} · {statusCounts['na montagem']} na montagem
           </p>
         </div>
         <span className="min-h-[38px] px-3 rounded-xl bg-[#1A1D23] border border-white/10 text-xs font-medium text-[#D8DCE3] inline-flex items-center gap-1.5 shrink-0">
@@ -313,6 +313,72 @@ export function GeneratorsPanel({
                   <span>Repositório WanGP</span>
                   <ExternalLink className="w-3.5 h-3.5 shrink-0 text-amber-400" aria-hidden="true" />
                 </a>
+              </div>
+            </article>
+
+            {/* Cartão OpusClip (ferramenta de apoio para cortes) */}
+            <article className="md:col-span-2 bg-[#1A1D23] border border-white/[0.08] rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                    <h3 className="text-base font-semibold text-[#F4F4F6]">OpusClip</h3>
+                    <span className="text-xs font-mono text-amber-400">
+                      Ferramenta de apoio · cortes
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-[#C7CCD6]">
+                    <strong className="text-[#F4F4F6]">Função:</strong> vídeo longo → sugestão de cortes verticais 9:16 ordenados por viralidade, com tempos início–fim e legenda em português.
+                  </p>
+                </div>
+                <a
+                  href={OFFICIAL_GENERATOR_URLS.opusClip}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[46px] px-4 rounded-xl bg-[#131519] border border-white/15 text-[#F4F4F6] hover:bg-[#232730] text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0"
+                >
+                  <span>Abrir OpusClip</span>
+                  <ExternalLink className="w-4 h-4 shrink-0 text-amber-400" aria-hidden="true" />
+                </a>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                <div className="bg-[#131519] border border-white/[0.07] rounded-xl p-3 space-y-1.5 text-[12px] leading-relaxed text-[#C7CCD6]">
+                  <p className="font-semibold text-[#F4F4F6] flex items-center gap-1.5">
+                    <Info className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                    <span>Limites reais do grátis · testado em 30/12/2026</span>
+                  </p>
+                  <ul className="space-y-1 list-disc pl-4">
+                    <li>
+                      60 créditos iniciais (custo de 1 crédito/minuto do vídeo; vídeo de 18:20 custou 18 créditos e gerou 24 cortes).
+                    </li>
+                    <li>
+                      Exportado grátis <strong className="text-[#F4F4F6]">COM marca d&apos;água</strong> (confirmada visualmente).
+                    </li>
+                    <li>Editor/ferramentas de IA são Pro (sem editor no grátis).</li>
+                    <li>Projeto com prazo curto (tela mostrou &ldquo;2 dias restantes para editar&rdquo;).</li>
+                    <li>
+                      Legenda em português com erros em nomes próprios (ex.: Hutchison virou &ldquo;Hodgson&rdquo;).
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 space-y-1.5 text-[12px] leading-relaxed text-amber-100">
+                  <p className="font-semibold text-amber-200 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+                    <span>Regra de uso obrigatória</span>
+                  </p>
+                  <ul className="space-y-1 list-disc pl-4">
+                    <li>
+                      Usar como <strong className="text-[#F4F4F6]">OLHEIRO</strong> de momentos/tempos e refazer o corte no padrão Legião.
+                    </li>
+                    <li>
+                      <strong className="text-[#F4F4F6]">NUNCA</strong> publicar exportado com marca d&apos;água.
+                    </li>
+                    <li>
+                      <strong className="text-[#F4F4F6]">NUNCA</strong> pagar/assinar sem autorização nova.
+                    </li>
+                  </ul>
+                </div>
               </div>
             </article>
           </div>
